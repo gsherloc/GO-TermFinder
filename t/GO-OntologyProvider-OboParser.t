@@ -1,30 +1,33 @@
-use Test;
-BEGIN { plan tests => 19 };
-
-# File       : GO-AnnotationProvider-AnnotationParser.t
-# Author     : Gavin Sherlock
-# Date Begun : March 9th 2002
-
-# $Id: GO-OntologyProvider-OntologyParser.t,v 1.2 2004/05/06 01:39:57 sherlock Exp $
-
-# This file forms a set of tests for the
-# GO::AnnotationProvider::AnnotationParser class
+#!/usr/bin/perl
 
 use strict;
 use warnings;
 use diagnostics;
 
-use GO::OntologyProvider::OntologyParser;
+use Test;
+BEGIN { plan tests => 19 };
+
+# File       : GO-OntologyProvider-OboParser.t
+# Author     : Gavin Sherlock
+# Date Begun : March 9th 2002
+
+# $Id: GO-OntologyProvider-OboParser.t,v 1.1 2007/03/18 01:33:14 sherlock Exp $
+
+# This file forms a set of tests for the
+# GO::AnnotationProvider::AnnotationParser class
+
+use GO::OntologyProvider::OboParser;
 
 # 'make test' command will be run from one directory up
 
-my $ontologyFile = "t/process.ontology";
+my $ontologyFile = "t/gene_ontology_edit.obo";
 
-my $ontology = GO::OntologyProvider::OntologyParser->new(ontologyFile => $ontologyFile);
+my $ontology = GO::OntologyProvider::OboParser->new(ontologyFile => $ontologyFile,
+						    aspect       => 'P');
 
 # check we're the right type of object
 
-ok($ontology->isa("GO::OntologyProvider::OntologyParser"));
+ok($ontology->isa("GO::OntologyProvider::OboParser"));
 
 ok($ontology->isa("GO::OntologyProvider"));
 
@@ -42,7 +45,11 @@ foreach my $method (@methods){
 
 # now we want to check some of the attributes
 
-ok(scalar($ontology->allNodes), 6957); # has been manually checked
+# check the total number of nodes, which has been manually checked.
+# Note, this number includes an extra '1', which is the Gene_Ontology
+# node that is specifically created by the parser.
+
+ok(scalar($ontology->allNodes), 12556);
 
 my $rootNode = $ontology->rootNode;
 
@@ -72,7 +79,7 @@ ok(scalar($node->parentNodes), 6);
 
 my $otherNode = $ontology->nodeFromId("GO:0006520");
 
-ok(scalar($otherNode->childNodes), 14);
+ok(scalar($otherNode->childNodes), 16); # manually checked
 
 # now check that each node is valid
 
@@ -95,8 +102,11 @@ ok($ontology->numNodes, $validNodes);
  CVS information:
 
  # $Author: sherlock $
- # $Date: 2004/05/06 01:39:57 $
- # $Log: GO-OntologyProvider-OntologyParser.t,v $
+ # $Date: 2007/03/18 01:33:14 $
+ # $Log: GO-OntologyProvider-OboParser.t,v $
+ # Revision 1.1  2007/03/18 01:33:14  sherlock
+ # Adding new test files
+ #
  # Revision 1.2  2004/05/06 01:39:57  sherlock
  # couple of extra tests, to check all nodes are valid.
  #

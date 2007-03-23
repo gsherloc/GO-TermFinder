@@ -1,21 +1,23 @@
-use Test;
-BEGIN { plan tests => 4844, todo => [1112] };
-
-# File       : GO-TermFinder.t
-# Author     : Gavin Sherlock
-# Date Begun : September 1st 2003
-
-# $Id: GO-TermFinder.t,v 1.10 2006/07/28 00:02:46 sherlock Exp $
-
-# This file forms a set of tests for the GO::TermFinder class
+#!/usr/bin/perl
 
 use strict;
 use warnings;
 use diagnostics;
 
+use Test;
+BEGIN { plan tests => 7991 };
+
+# File       : GO-TermFinder.t
+# Author     : Gavin Sherlock
+# Date Begun : September 1st 2003
+
+# $Id: GO-TermFinder-Obo.t,v 1.1 2007/03/18 01:33:14 sherlock Exp $
+
+# This file forms a set of tests for the GO::TermFinder class
+
 use GO::TermFinder;
 use GO::AnnotationProvider::AnnotationParser;
-use GO::OntologyProvider::OntologyParser;
+use GO::OntologyProvider::OboParser;
 
 $|=1;
 
@@ -23,7 +25,7 @@ $|=1;
 
 $GO::TermFinder::WARNINGS = 0;
 
-my $ontologyFile   = "t/process.ontology";
+my $ontologyFile   = "t/gene_ontology_edit.obo";
 my $annotationFile = "t/gene_association.sgd"; 
 my $aspect         = "P";
 
@@ -31,7 +33,8 @@ my $aspect         = "P";
 
 my @methods = qw (findTerms);
 
-my $ontology = GO::OntologyProvider::OntologyParser->new(ontologyFile=>$ontologyFile);
+my $ontology = GO::OntologyProvider::OboParser->new(ontologyFile => $ontologyFile,
+						    aspect       => $aspect);
 
 my $annotation = GO::AnnotationProvider::AnnotationParser->new(annotationFile=>$annotationFile);
 
@@ -46,7 +49,7 @@ ok($termFinder->isa("GO::TermFinder"));
 
 foreach my $method (@methods){
 
-    ok(ref($termFinder->can($method)), "CODE");
+    ok(ref($termFinder->can($method)), "CODE", "TermFinder can $method");
 
 }
 
@@ -228,12 +231,7 @@ ok($hypothesis->{NUM_ANNOTATIONS}, $numGenes);
 
 # the total number of annotations to this node out of all genes should
 # be the total number of genes minus those which have an annotation to
-# this aspect - however, in the current set of test data, one of the genes
-# is annotated with a node that doesn't appear in the ontology file, and thus
-# the TermFinder treats it as being unannotated.  Unless we update the
-# test data, we will not be able to use this test at the moment....
-#
-# Thus, in the BEGIN block, this is marked as todo (it is test 1112)
+# this aspect.
 
 ok($hypothesis->{TOTAL_NUM_ANNOTATIONS}, 
 
@@ -274,17 +272,17 @@ my @bonferroni = $termFinder->findTerms(genes      => [qw(ypl250c
 &compareHypotheses(\@newpvalues, \@bonferroni, 1);
 
 # we can also check that the correction value was correct - it should
-# be 52, which is the total number of nodes to which the genes in the
-# provided list are collectively annotated, both directly and
-# indirectly, excepting any node which has only a single annotation in
-# the background distribution.  Can only test if the corrected p_value
-# is less than 1, as we have a ceiling placed on it at 1.
+# be the same as the number of hypotheses we got back; also, in this
+# case, we know that should be 37.  Can only test if the corrected
+# p_value is less than 1, as we have a ceiling placed on it at 1.
 
-foreach my $hypothesis (@newpvalues){
+ok(scalar(@newpvalues), 37);
+
+foreach my $hypothesis (@newpvalues){    
 
     if ($hypothesis->{CORRECTED_PVALUE} < 1){
 
-	ok ($hypothesis->{CORRECTED_PVALUE}/$hypothesis->{PVALUE}, 52);
+	ok ($hypothesis->{CORRECTED_PVALUE}/$hypothesis->{PVALUE}, scalar(@newpvalues));
 
     }
 
@@ -500,35 +498,105 @@ my @discardedGenes3 = $newTermFinder->discardedGenes;
 
 ok(scalar(@discardedGenes), 4);
 
+# now let's test that if we have a background population defined, and
+# that if none of the genes provided to find terms for are in the
+# background, that a fatal error is thrown
+
+eval {
+
+    $newTermFinder->findTerms(genes=>[qw(BLAH
+					 BLAH2
+					 XXXZZZ
+					 CDCDCDC)]);
+
+};
+
+ok($@, "None of the genes provided for analysis are found in the background population.\n", "should die if genes not in background");
+
+# now some tests that check that we have GO::TermFinder working
+# correctly with respect to the aspect node - in this case, test the
+# biological_process node, using a bunch of genes that are all
+# annotated directly to this node.  Note, this is to accommodate the
+# changed behaviour, required by the change Ontologies, where they
+# eliminated the unannotated nodes
+
+my @unannotatedGenes = qw(YPR108W-A
+			  YPR109W
+			  YPR114W
+			  YPR115W
+			  YPR116W
+			  YPR117W
+			  YPR127W
+			  YPR145C-A
+			  YPR147C
+			  YPR148C
+			  YPR153W
+			  YPR157W
+			  YPR158W
+			  YPR159C-A
+			  YPR172W
+			  YPR174C
+			  YPR196W
+			  YPR202W
+			  YPR203W
+			  YPR204W);
+
+my @unannotatedListPValues = $newTermFinder->findTerms(genes=>\@unannotatedGenes);
+
+ok(scalar(@unannotatedListPValues), 1, "unannotated genes return a single term.");
+
+my $topHypothesis = $unannotatedListPValues[0];
+
+ok($topHypothesis->{NODE}->goid, "GO:0008150");
+ok($topHypothesis->{NODE}->term, "biological_process");
+ok($topHypothesis->{NUM_ANNOTATIONS}, scalar(@unannotatedGenes), "all in list should be in this node");
+ok($topHypothesis->{TOTAL_NUM_ANNOTATIONS}, 1505, "total num directly annotated to biological_process, hand checked");
+
+# now add a single annotated gene, and make sure that we still get the
+# same number of total annotatations
+
+@unannotatedListPValues = $newTermFinder->findTerms(genes=>[(@unannotatedGenes, "CLB2", "CDC28")]);
+
+ok(scalar(@unannotatedListPValues), 15, "many terms are now tested.");
+
+$topHypothesis = $unannotatedListPValues[0];
+
+ok($topHypothesis->{NODE}->goid, "GO:0008150");
+ok($topHypothesis->{NODE}->term, "biological_process");
+ok($topHypothesis->{NUM_ANNOTATIONS}, scalar(@unannotatedGenes), "should still be the same size as the list");
+ok($topHypothesis->{TOTAL_NUM_ANNOTATIONS}, 1505, "total num directly annotated to biological_process, hand checked");
+
 ######################################################################################
 sub testHypotheses{
 ######################################################################################
 # the following are what should be the 11 most significant goids for
 # the test set of genes using this frozen dataset.  Note if two nodes
 # result in the same p-value, they will be sorted by GOID, using a
-# text sort.  There are two cases below where this happens.
+# text sort.
 
     my @pvalues = @_;
 
     my @topGoids = ("GO:0006790",
 		    "GO:0000096",
 		    "GO:0006555",
-		    "GO:0009066",
-		    "GO:0000103",  # this and GO:0006791 actually give the same p-value
-		    "GO:0006791",
+		    "GO:0000097",
 		    "GO:0006520",
 		    "GO:0006519",
+		    "GO:0009066",
 		    "GO:0009308",
-		    "GO:0006082",  # this and GO:0019752 actually give the same p-value
-		    "GO:0019752");
+		    "GO:0006807",
+		    "GO:0044272",
+		    "GO:0000103");
 
     # now check that these are returned by the TermFinder
 
     for (my $i = 0; $i< @topGoids; $i++){
 
-	ok($pvalues[$i]->{NODE}->goid, $topGoids[$i]);        
+	ok($pvalues[$i]->{NODE}->goid, $topGoids[$i], "$topGoids[$i] is ${i}th in the list of top hypotheses");        
 
     }
+
+    return;
 
 }
 
@@ -544,7 +612,7 @@ sub compareHypotheses{
 
     for (my $i = 0; $i < @{$ref1}; $i++){
 
-	ok($ref1->[$i]->{PVALUE},                $ref2->[$i]->{PVALUE});
+	ok($ref1->[$i]->{PVALUE},                $ref2->[$i]->{PVALUE}, $i."th p-value");
 
 	# Sometimes we don't want to compare the corrected p-values,
 	# as a different method of multiple hypothesis correction may
@@ -552,34 +620,36 @@ sub compareHypotheses{
 
 	if ($shouldCompareCorrectedPValues){
 
-	    ok($ref1->[$i]->{CORRECTED_PVALUE},      $ref2->[$i]->{CORRECTED_PVALUE});  
+	    ok($ref1->[$i]->{CORRECTED_PVALUE},      $ref2->[$i]->{CORRECTED_PVALUE}, $i."th corrected p-value");  
 
 	}
 
-	ok($ref1->[$i]->{NUM_ANNOTATIONS},       $ref2->[$i]->{NUM_ANNOTATIONS});  
-	ok($ref1->[$i]->{TOTAL_NUM_ANNOTATIONS}, $ref2->[$i]->{TOTAL_NUM_ANNOTATIONS}); 
-	ok($ref1->[$i]->{NODE}->goid,            $ref2->[$i]->{NODE}->goid);  
-	ok($ref1->[$i]->{NODE}->term,            $ref2->[$i]->{NODE}->term);  
+	ok($ref1->[$i]->{NUM_ANNOTATIONS},       $ref2->[$i]->{NUM_ANNOTATIONS},       $i."th NUM_ANNOTATIONS");  
+	ok($ref1->[$i]->{TOTAL_NUM_ANNOTATIONS}, $ref2->[$i]->{TOTAL_NUM_ANNOTATIONS}, $i."th TOTAL_NUM_ANNOTATIONS"); 
+	ok($ref1->[$i]->{NODE}->goid,            $ref2->[$i]->{NODE}->goid,            $i."th GOID");  
+	ok($ref1->[$i]->{NODE}->term,            $ref2->[$i]->{NODE}->term,            $i."th TERM");  
 
 	# now check the genes
 
 	# same number
 
-	ok(scalar keys (%{$ref1->[$i]->{ANNOTATED_GENES}}), scalar keys (%{$ref2->[$i]->{ANNOTATED_GENES}}));
+	ok(scalar keys (%{$ref1->[$i]->{ANNOTATED_GENES}}), scalar keys (%{$ref2->[$i]->{ANNOTATED_GENES}}), $i."th number of annotated genes");
 
 	foreach my $gene (keys (%{$ref1->[$i]->{ANNOTATED_GENES}})){
 
 	    # each one exists
 
-	    ok (exists $ref2->[$i]->{ANNOTATED_GENES}{$gene});
+	    ok (exists $ref2->[$i]->{ANNOTATED_GENES}{$gene}, 1,  $i."th ANNOTATED_GENE exists");
 
 	    # and has the same name - note has to be done case-insensitively
 	    
-	    ok(uc($ref1->[$i]->{ANNOTATED_GENES}{$gene}), uc($ref2->[$i]->{ANNOTATED_GENES}{$gene}));
+	    ok(uc($ref1->[$i]->{ANNOTATED_GENES}{$gene}), uc($ref2->[$i]->{ANNOTATED_GENES}{$gene}), $i."th ANNOTATED_GENE name");
 
 	}
 
     }
+
+    return;
 
 }
 
@@ -591,8 +661,11 @@ sub compareHypotheses{
  CVS information:
 
  # $Author: sherlock $
- # $Date: 2006/07/28 00:02:46 $
- # $Log: GO-TermFinder.t,v $
+ # $Date: 2007/03/18 01:33:14 $
+ # $Log: GO-TermFinder-Obo.t,v $
+ # Revision 1.1  2007/03/18 01:33:14  sherlock
+ # Adding new test files
+ #
  # Revision 1.10  2006/07/28 00:02:46  sherlock
  # added new tests to make sure discarded genes are not lost when
  # calculating FDR or running simulations.
