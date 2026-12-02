@@ -1771,7 +1771,9 @@ sub __samplingPopulation{
 
     if ($self->__isUsingPopulation){
 
-	@names = @{$self->__population};
+	# Resolve aliases and duplicates exactly as for the background counts.
+	my ($ids) = $self->__determineDatabaseIdsFromGenes($self->__population);
+	@names = @{$ids};
 
     }else{
 
