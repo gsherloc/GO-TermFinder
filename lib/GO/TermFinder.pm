@@ -98,7 +98,7 @@ use vars qw ($PACKAGE $VERSION $WARNINGS);
 use GO::Node;
 use GO::TermFinder::Native;
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 $PACKAGE = 'GO::TermFinder';
 
 $WARNINGS = 1; # toggle this to zero if you don't want warnings
@@ -363,24 +363,12 @@ sub __init{
 
     if ($populationSize < $self->totalNumGenes){
 
-    	# if there are extra, entirely unannotated genes (indicated by
-    	# the total number of genes provided being greater than the
-    	# number that existed in the annotation provider), we must
-    	# make sure that it's treated that they will at least be
-    	# annotated to the root (Gene Ontology), and its immediate
-    	# child (which is the name of the Ontology, eg
-    	# Biological_process, Molecular_function, and
-    	# Cellular_component), and the 'unannotated' node
-
-	# so simply add extra annotations
+	# Extra unannotated genes count toward the ontology root and the
+	# unannotated node.
 
 	my $rootNodeId  = $self->__ontologyProvider->rootNode->goid;
 	
-	my $childNodeId = ($self->__ontologyProvider->rootNode->childNodes())[0]->goid;
-
 	$totalNodeCounts->{$rootNodeId} = $self->totalNumGenes;
-
-	$totalNodeCounts->{$childNodeId} += ($self->totalNumGenes - $populationSize);
 
 	$totalNodeCounts->{$kUnannotatedNode->goid} += ($self->totalNumGenes - $populationSize);
 
@@ -547,16 +535,13 @@ For maximum annotation coverage and reproducibility, users are
 encouraged to use ontology and annotation files from the same
 GO release.
 
-If more genes are provided that have been indicated exist in the
-genome (as provided during object construction), then an error message
-will be printed out, and an empty list will be returned.
+If the resolved query is larger than the background population,
+an empty list is returned and a diagnostic is printed when warnings
+are enabled.
 
-In addition, it is possible that for a small list of genes, that no
-hypotheses will be tested - in this case, those genes will only have
-annotated nodes with a count of 1, other than the Gene_Ontology node
-itself, and the node corresponding to the aspect of the ontology.
-Neither of these are considered for p-value testing, as a priori they
-must have a p-value of 1.
+A term must have at least two query hits to be tested. The synthetic
+Gene_Ontology root is excluded. The aspect root can be tested when
+at least two query genes are directly annotated to it.
 
 MULTIPLE HYPOTHESIS CORRECTION
 
@@ -568,11 +553,8 @@ are:
 
 bonferroni, none, simulation
 
- : 'bonferroni' will correct the p-values by using as the correction
-    factor the total number of nodes to which the provided list of
-    genes are annotated, either directly or indirectly, excepting any
-    nodes that are annotated only once in the background distribution,
-    as, a priori, these cannot be overrepresented.
+ : 'bonferroni' multiplies each p-value by the number of hypotheses
+    tested and caps the result at one.
 
  : 'none' will perform no multiple hypothesis correction
 
@@ -661,7 +643,10 @@ population.\n\n", join("\n", @discardedGenes), "\n\n";
 
     # let's check that they have provided the required information
 
-    $self->__checkAndStoreFindTermsArgs(%args);
+    unless ($self->__checkAndStoreFindTermsArgs(%args)){
+	$self->{$kPvalues} = [];
+	return ();
+    }
     
     # now we determine all the count for direct and indirect
     # annotations for the provided list of genes.
@@ -876,12 +861,13 @@ sub __checkAndStoreFindTermsArgs{
 
 	}
 
-	return (); # simply return an empty list
+	return 0;
 
     }
 
 
 
+    return 1;
 }
 
 #####################################################################
@@ -1858,19 +1844,10 @@ sub __runOneSimulation{
 
     my $listRef = $self->__listOfRandomGenes($namesRef, $numGenes, $populationSize);	
 
-    # now we have a list of genes, we can findTerms for them
-	
-    # however, we have to make sure that for these guys, we attempt
-    # no p-value correction, otherwise we will infinitely recurse,
-    # and make sure that we don't ask to calculate the FDR
-    
-    my @pvals = $self->findTerms(genes        => $listRef,
-				 correction   => 'none',
-				 calculateFDR => 0);
-
-    # now return the hypotheses
-
-    return (@pvals);
+    $self->{$kDatabaseIds} = $listRef;
+    $self->{$kGoCounts} = $self->__buildHashRefOfAnnotations($listRef);
+    $self->__calculatePValues;
+    return $self->__pValues;
 
 }
 
@@ -2081,6 +2058,7 @@ sub __addAnnotationsToPValues{
     # entry in the pValues array
 
     my %nodeToIndex;
+    my $aspectGoid = ($self->__ontologyProvider->rootNode->childNodes())[0]->goid;
 
     for (my $i = 0; $i < @{$self->{$kPvalues}}; $i++){
     
@@ -2097,6 +2075,7 @@ sub __addAnnotationsToPValues{
 	foreach my $goid (@{$self->__allGOIDsForDatabaseId($databaseId)}){
 	    
 	    next if (! exists $nodeToIndex{$goid}); # this node wasn't a hypothesis
+	    next if $goid eq $aspectGoid && !exists $self->{$kDirectAnnotationToAspect}{$databaseId};
 	    
 	    # if this goid was a hypothesis, we can annotate the
 	    # corresponding hypothesis with the gene

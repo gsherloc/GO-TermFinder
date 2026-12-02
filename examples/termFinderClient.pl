@@ -81,8 +81,8 @@ my $report = GO::TermFinderReport::Text->new();
 my $cutoff = 0.05;
 
 my $numHypotheses = $report->print(pvalues  => \@pvalues,
-				   numGenes => scalar(@genes),
-				   totalNum => $totalNum,
+				   numGenes => scalar($termFinder->genesDatabaseIds),
+				   totalNum => $termFinder->totalNumGenes,
 				   cutoff   => $cutoff);
 
 # if they had no significant P-values

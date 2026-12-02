@@ -48,7 +48,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 ######################################################################################
 sub new{
@@ -115,6 +115,7 @@ fh       : A reference to a file handle to which the table should be
 
 cutoff   : The p-value cutoff, above which p-values and associated
            information will not be printed.  Default is no cutoff.
+           Uses raw p-values when correction was disabled.
 
 table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
@@ -168,27 +169,28 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 	# skip if above cutoff
 
-	next if ($pvalue->{CORRECTED_PVALUE} > $cutoff);
+	my $corrected = $pvalue->{CORRECTED_PVALUE};
+	my $cutoffValue = defined $corrected ? $corrected : $pvalue->{PVALUE};
+	next if $cutoffValue > $cutoff;
 	
 	if (!$table){
-
-	    my $value = $pvalue->{CORRECTED_PVALUE};
-	    $value = "<".$value
-		if defined $pvalue->{NUM_OBSERVATIONS} && $pvalue->{NUM_OBSERVATIONS} == 0;
 
 	    print $fh 
 
 		"-- $hypothesis of ", scalar @{$pvalues}, " --\n",
 		"GOID\t", $pvalue->{NODE}->goid, "\n",
-		"TERM\t", $pvalue->{NODE}->term, "\n",
-		"CORRECTED P-VALUE\t", $value, "\n",
-		"UNCORRECTED P-VALUE\t", $pvalue->{PVALUE}, "\n";
+		"TERM\t", $pvalue->{NODE}->term, "\n";
+	    if (defined $corrected){
+		my $prefix = defined $pvalue->{NUM_OBSERVATIONS} && $pvalue->{NUM_OBSERVATIONS} == 0 ? '<' : '';
+		print $fh "CORRECTED P-VALUE\t", $prefix, $corrected, "\n";
+	    }
+	    print $fh "UNCORRECTED P-VALUE\t", $pvalue->{PVALUE}, "\n";
 
 	}else{
 
 	    print $fh join("\t", ($pvalue->{NODE}->goid, 
 				  $pvalue->{NODE}->term,
-				  $pvalue->{CORRECTED_PVALUE},
+				  defined $corrected ? $corrected : '',
 				  $pvalue->{PVALUE},
 				  $pvalue->{NUM_ANNOTATIONS},
 				  $numGenes,

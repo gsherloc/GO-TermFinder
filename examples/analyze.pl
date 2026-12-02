@@ -212,7 +212,7 @@ foreach my $file (@ARGV){
 					     calculateFDR => 1);
 
 	my $numHypotheses = $report->print(pvalues  => \@pvalues,
-					   numGenes => scalar(@list),
+					   numGenes => scalar($termFinder->genesDatabaseIds),
 					   totalNum => $totalNumGenesUsedInBackground,
 					   cutoff   => $cutoff,
 					   fh       => $fh);

@@ -59,4 +59,27 @@ like($plain, qr/^CORRECTED P-VALUE\t0[.]0123456789$/m, 'Text preserves ordinary 
 my (undef, $tsv) = render($text, table => 1);
 like($tsv, qr/^GO:9000002\tSimulation limit\t0[.]001\t/m, 'TSV retains a numeric corrected p-value');
 
+my %raw = %{$results[-1]};
+delete $raw{CORRECTED_PVALUE};
+my $raw_results = [\%raw];
+my @warnings;
+{
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    for my $format ([$html, 'pvalueCutOff'], [$text, 'cutoff']) {
+        my ($report, $key) = @$format;
+        my ($above_cutoff) = render($report, pvalues => $raw_results, $key => 0.01);
+        is($above_cutoff, 0, "$key filters an uncorrected p-value");
+        my ($at_cutoff) = render($report, pvalues => $raw_results, $key => 0.0123456789);
+        is($at_cutoff, 1, "$key includes an uncorrected p-value equal to the cutoff");
+    }
+    my (undef, $raw_html) = render($html, pvalues => $raw_results);
+    like($raw_html, qr/0[.]01234 \(uncorrected\)/, 'HTML labels a raw p-value');
+    my (undef, $raw_text) = render($text, pvalues => $raw_results);
+    like($raw_text, qr/^UNCORRECTED P-VALUE\t0[.]0123456789$/m, 'Text displays a raw p-value');
+    unlike($raw_text, qr/^CORRECTED P-VALUE/m, 'Text omits an unavailable corrected p-value');
+    my (undef, $raw_tsv) = render($text, pvalues => $raw_results, table => 1);
+    like($raw_tsv, qr/^GO:9000004\tFull precision\t\t0[.]0123456789\t/m, 'TSV leaves the corrected field empty');
+}
+is_deeply(\@warnings, [], 'Uncorrected report rows emit no warnings');
+
 done_testing();

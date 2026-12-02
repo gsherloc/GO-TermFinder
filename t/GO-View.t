@@ -70,6 +70,22 @@ my $empty = GO::View->new(
 );
 ok(!$empty->graph, 'Enrichment view with no passing terms has no graph');
 
+my $zero_cutoff = GO::View->new(
+    -ontologyProvider => $ontology,
+    -goid => 'GO:0008150',
+    -configFile => File::Spec->catfile('examples', 'GoView.conf'),
+    -imageDir => $directory,
+    -annotationProvider => bless({}, 'UnusedAnnotationProvider'),
+    -termFinder => [{
+        NODE => $ontology->nodeFromId('GO:9000001'),
+        CORRECTED_PVALUE => 0.005,
+        ANNOTATED_GENES => {},
+    }],
+    -aspect => 'P',
+    -pvalueCutOff => 0,
+);
+ok(!$zero_cutoff->graph, 'A positive p-value does not pass a zero view cutoff');
+
 {
     no warnings qw(redefine once);
     local *GraphViz::as_text = sub { return "digraph test {}\n" };

@@ -116,7 +116,7 @@ use Storable qw (nstore);
 
 use IO::File;
 
-our $VERSION = '0.87';
+our $VERSION = '0.88';
 our $PACKAGE = "GO::OntologyProvider::OntologyOboParser";
 
 ##################################################################
@@ -559,13 +559,7 @@ sub __populatePaths {
 
 	    || do { 
 
-		print "There is an error in the obo file, where the relationship between ",
-		$childNode->goid,
-		" and one or more of its parents is not correctly defined.\n",
-		"Please check the obo file.\n",
-		"The program is unable to continue.\n\n";
-		
-		exit;
+		die "OBO file ".$self->__file.": parent $parentGoid of ".$childNode->goid." is missing in the selected aspect.\n";
 
 	    };
 

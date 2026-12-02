@@ -1,5 +1,18 @@
 Revision history for GO-TermFinder group of modules.
 
+0.88  2026-12-02
+
+    - Preserve unannotated background members in simulated draws.
+    - Count and report only direct annotations for the aspect root,
+      including when the declared population is larger than the GAF.
+    - Stop oversized queries before calculating p-values and report
+      dangling OBO parents as catchable errors.
+    - Accept 17-column GAF 2.2 records in annotation validation and
+      support database identifiers equal to 0.
+    - Use raw p-values for cutoffs when correction is disabled, honor
+      zero graph cutoffs, and report the effective sizes in the examples.
+    - Return zero for a root node's shortest path length.
+
 0.87  2026-12-02
 
     BUG FIXES

@@ -56,7 +56,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 use CGI qw/:all :html3/;
 
@@ -131,6 +131,7 @@ Optional arguments:
 
     pvalueCutOff   : The p-value cutoff, above which p-values and associated
                      information will not be printed.  Default is no cutoff.
+                     Uses raw p-values when correction was disabled.
 
     geneUrl  : A url to which you want genes linked.  Must contain the
                text '<REPLACE_THIS>', which will be replaced with the
@@ -186,12 +187,16 @@ Optional arguments:
     my $numRows = 0;
 
     my $hasFdr = 0;
+    my $hasUncorrected = 0;
 
     foreach my $pvalue (@{$pvalues}){
 
 	# skip if above cutoff
 
-	next if ($pvalue->{CORRECTED_PVALUE} > $cutoff);
+	my $isCorrected = defined $pvalue->{CORRECTED_PVALUE};
+	my $value = $isCorrected ? $pvalue->{CORRECTED_PVALUE} : $pvalue->{PVALUE};
+	next if $value > $cutoff;
+	$hasUncorrected = 1 unless $isCorrected;
 
 	# now generate a list of loci annotated to this node, with
 	# links if requested
@@ -231,8 +236,6 @@ Optional arguments:
 
 	# now format the p-value	
 
-	my $value = $pvalue->{CORRECTED_PVALUE};
-
 	# if it's in scientific notation, we want up to two of the decimal places
 
 	$value =~ s/^(.*\.[0-9]{2}).*(e.+)$/$1$2/;
@@ -241,7 +244,7 @@ Optional arguments:
 
 	$value =~ s/^(0\.[0-9]{5})[0-9]*$/$1/;
 
-	if (defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
+	if ($isCorrected && defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
 
 	    # simulations were used to generate the corrected p-value.
 	    # If we never saw anything better than this p-value in the
@@ -290,6 +293,7 @@ Optional arguments:
 
 	}
 
+	$value .= ' (uncorrected)' unless $isCorrected;
 	$rows .= $self->_oneRow($goColumn, $frequency,
 				$genomeFrequency, $value, $loci, $fdr,
 				$falsePositives);
@@ -300,7 +304,7 @@ Optional arguments:
 
     # print the table out, if there were any rows
 
-    $self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr) if ($numRows > 0);
+    $self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected) if ($numRows > 0);
 
     return $numRows;
 
@@ -338,7 +342,7 @@ sub _printTable{
 ###################################################################
 # This method prints out the actual html table
 
-    my ($self, $fh, $rows, $aspect, $cutoff, $hasFdr) = @_;
+    my ($self, $fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected) = @_;
 
     $aspect =~ s/^F/Function/i;
     $aspect =~ s/^P/Process/i;
@@ -360,7 +364,7 @@ sub _printTable{
     my $headings = th({-align => 'center'}, "Gene Ontology term").
 		   th({-align => 'center'}, "Cluster frequency").
 		   th({-align => 'center'}, "Genome frequency of use").
-		   th({-align => 'center'}, "Corrected P-value");
+		   th({-align => 'center'}, $hasUncorrected ? "P-value" : "Corrected P-value");
 
     if ($hasFdr){
 

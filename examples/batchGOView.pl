@@ -242,7 +242,7 @@ sub GenerateHTMLFile{
     my $numRows = $report->print(pvalues      => $pvaluesRef,
 				 aspect       => $conf->{'aspect'},
 				 numGenes     => $numGenes,
-				 totalNum     => $conf->{'totalNumGenes'},
+				 totalNum     => $termFinder->totalNumGenes,
 				 fh           => $htmlFh,
 				 pvalueCutOff => $conf->{'pvalueCutOff'},
 				 geneUrl      => $conf->{'geneUrl'},
@@ -320,7 +320,7 @@ sub ReadConfFile{
     $conf{'geneUrl'} ||= "";
     $conf{'goidUrl'} ||= "";
 
-    $conf{'pvalueCutOff'} ||= 1;
+    $conf{'pvalueCutOff'} = 1 unless defined $conf{'pvalueCutOff'} && length $conf{'pvalueCutOff'};
 
     $conf{'calculateFDR'} ||= 0;
 

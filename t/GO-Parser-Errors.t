@@ -53,6 +53,16 @@ rejects('Missing ontology aspect', sub { $obo_class->new(ontologyFile => $obo) }
 rejects('Unknown ontology aspect', sub { $obo_class->new(ontologyFile => $obo, aspect => 'X') }, qr/Unknown aspect name: X/);
 rejects('Malformed term ID', sub { $obo_class->new(ontologyFile => $bad_term, aspect => 'P') },
     qr/No GOIDs could be extracted from 'Broken term'/);
+my $dangling = fixture('dangling.obo', $valid_content . <<'OBO');
+
+[Term]
+id: GO:9000001
+name: Child
+namespace: biological_process
+is_a: GO:9000002
+OBO
+rejects('Dangling parent', sub { $obo_class->new(ontologyFile => $dangling, aspect => 'P') },
+    qr/parent GO:9000002 of GO:9000001 is missing/);
 my $ontology = $obo_class->new(ontologyFile => $obo, aspect => 'P');
 ok($ontology->nodeFromId('GO:0008150'), 'Valid ontology still loads after errors');
 
@@ -67,6 +77,11 @@ my @bad_column = @valid;
 $bad_column[5] = 'PMID:1| |PMID:2';
 my $clean_gaf = fixture('valid.gaf', "!fixture\n\n" . join("\t", @valid) . "\n");
 is_deeply($gaf_class->ValidateFile(annotationFile => $clean_gaf), [], 'Valid annotation has no diagnostics');
+my @modern_negated = @valid;
+$modern_negated[3] = 'NOT|involved_in';
+push @modern_negated, '', '';
+my $modern_gaf = fixture('gaf22.gaf', "!gaf-version: 2.2\n" . join("\t", @modern_negated) . "\n");
+is_deeply($gaf_class->ValidateFile(annotationFile => $modern_gaf), [], 'GAF 2.2 with a negated relation validates');
 
 my $bad_gaf = fixture('malformed.gaf', join("\n", '!fixture', '',
     join("\t", @valid), join("\t", @conflict), join("\t", @bad_column[0..13]), ''));
@@ -110,5 +125,15 @@ for my $index (0..$#invalid) {
 is($annotations->numAnnotatedGenes, 2, 'Only valid records count as annotated genes');
 is_deeply([sort $annotations->allDatabaseIds], [qw(DB1 DB2)], 'Valid legacy and GAF 2.2 rows both load');
 ok(!defined $annotations->databaseIdByName('SHORT'), 'A skipped row does not enter the name index');
+
+my @zero = @valid;
+@zero[1, 2] = ('0', 'ZERO_GENE');
+my $zero_gaf = fixture('zero.gaf', join("\t", @zero) . "\n");
+my $zero = $gaf_class->new(annotationFile => $zero_gaf);
+is($zero->databaseIdByName('zero_gene'), '0', 'Case-insensitive lookup retains a database ID of zero');
+is_deeply($zero->goIdsByDatabaseId(databaseId => '0', aspect => 'P'), ['GO:0008150'], 'Zero ID retrieves annotations');
+is_deeply($zero->goIdsByName(name => '0', aspect => 'P'), ['GO:0008150'], 'Zero is accepted as a name');
+is_deeply($zero->goIdsByStandardName(standardName => 'ZERO_GENE', aspect => 'P'), ['GO:0008150'],
+    'A standard name resolves annotations for a zero database ID');
 
 done_testing();

@@ -25,7 +25,7 @@ use Exporter;
 @ISA = ('Exporter');
 @EXPORT_OK = qw (CategorizeGenes);
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 my @kRequiredArgs = qw (annotation genes ambiguous unambiguous notFound);
 

@@ -180,7 +180,7 @@ use GO::View::GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = 'GO::View';
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 my $kReplacementText = "<REPLACE_THIS>";
 
@@ -575,7 +575,7 @@ sub _init {
 	# we're dealing with GO::TermFinder output, so we'll
 	# store and initialize all the information we need
 
-	$self->{PVALUE_CUTOFF} = $args{-pvalueCutOff} || 0.01;
+	$self->{PVALUE_CUTOFF} = defined $args{-pvalueCutOff} ? $args{-pvalueCutOff} : 0.01;
 
 	$self->{ANNOTATION} = $args{-annotationProvider};
 

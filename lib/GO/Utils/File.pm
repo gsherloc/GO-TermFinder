@@ -31,7 +31,7 @@ use Exporter;
 @ISA = ('Exporter');
 @EXPORT_OK = qw(GenesFromFile);
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 ##########################################################################
 sub GenesFromFile{

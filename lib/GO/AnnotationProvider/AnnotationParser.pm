@@ -167,7 +167,7 @@ use GO::AnnotationProvider;
 @ISA = qw (GO::AnnotationProvider);
 
 $PACKAGE = "GO::AnnotationProvider::AnnotationParser";
-$VERSION = '0.87';
+$VERSION = '0.88';
 
 # CLASS Attributes
 #
@@ -221,7 +221,7 @@ my $kAssignedByColumn   = 14;
 my %kColumnsToCardinality = ($kDatabaseNameColumn => [1     ],
 			     $kDatabaseIdColumn   => [1     ],
 			     $kStandardNameColumn => [1     ],
-			     $kNotColumn          => [0,   1],
+			     $kNotColumn          => [0,   2],
 			     $kGoidColumn         => [1     ],
 			     $kReferenceColumn    => [1, "n"],
 			     $kEvidenceColumn     => [1     ],
@@ -323,9 +323,9 @@ Usage:
 	
 	@line = split("\t", $_, -1);
 	
-	if (scalar @line != $kNumColumnsInFile){ # doesn't have the correct number of columns
+	if (@line != $kNumColumnsInFile && @line != $kNumColumnsInFile + 2){
 	    
-	    push (@errors, "Line $lineNo has ". scalar @line. "columns, instead of $kNumColumnsInFile.");
+	    push (@errors, "Line $lineNo has ". scalar(@line). " columns, instead of 15 or 17.");
 	    
 	}
 	
@@ -335,7 +335,7 @@ Usage:
 	
 	($databaseId, $standardName, $aliases) = @line[$kDatabaseIdColumn, $kStandardNameColumn, $kAliasesColumn];
 	
-	next if ($databaseId eq ""); # will have given incorrect cardinality, but nothing more we can do with it
+	next if !defined $databaseId || $databaseId eq '' || !defined $standardName || !defined $aliases;
 
 	if (!exists $idToName{$databaseId}){
 
@@ -1048,7 +1048,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect     = $args{'aspect'}     || $self->_handleMissingArgument(argument => 'aspect');
-    my $databaseId = $args{'databaseId'} || $self->_handleMissingArgument(argument => 'databaseId');
+    my $databaseId = $args{'databaseId'};
+    $self->_handleMissingArgument(argument => 'databaseId') unless defined $databaseId && length $databaseId;
 
     my $mappedId; # will store the id as listed in the annotations file
 
@@ -1121,7 +1122,8 @@ sub _goIdsByMappedDatabaseId{
     my ($self, %args) = @_;
 
     my $aspect     = $args{'aspect'}     || $self->_handleMissingArgument(argument => 'aspect');
-    my $mappedId   = $args{'databaseId'} || $self->_handleMissingArgument(argument => 'databaseId');
+    my $mappedId   = $args{'databaseId'};
+    $self->_handleMissingArgument(argument => 'databaseId') unless defined $mappedId && length $mappedId;
 
     if (exists $self->{$kGoids}{$mappedId}{$aspect}){ # it has annotations
 
@@ -1165,7 +1167,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect       = $args{'aspect'}       || $self->_handleMissingArgument(argument => 'aspect');
-    my $standardName = $args{'standardName'} || $self->_handleMissingArgument(argument => 'standardName');
+    my $standardName = $args{'standardName'};
+    $self->_handleMissingArgument(argument => 'standardName') unless defined $standardName && length $standardName;
 
     # now we have to determine if the standardName is ambiguous or not
 
@@ -1258,7 +1261,8 @@ Usage:
     my ($self, %args) = @_;
 
     my $aspect = $args{'aspect'} || $self->_handleMissingArgument(argument => 'aspect');
-    my $name   = $args{'name'}   || $self->_handleMissingArgument(argument => 'name');
+    my $name   = $args{'name'};
+    $self->_handleMissingArgument(argument => 'name') unless defined $name && length $name;
 
     die "You have supplied an ambiguous name to goIdsByName" if ($self->nameIsAmbiguous($name));
 
@@ -1487,7 +1491,8 @@ Usage:
     # give them the case insensitive unique map, or if there is none,
     # then the case sensitive version
 
-    my $databaseId = $self->{$kNameToIdMapInsensitive}{uc($name)} || $self->{$kNameToIdMapSensitive}{$name};
+    my $databaseId = $self->{$kNameToIdMapInsensitive}{uc($name)};
+    $databaseId = $self->{$kNameToIdMapSensitive}{$name} unless defined $databaseId;
 
     return $databaseId;
 
@@ -1652,7 +1657,8 @@ or:
 
     my ($self, %args) = @_;
 
-    my $name = $args{'name'} || die "You must supply a name to nameIsAnnotated";
+    my $name = $args{'name'};
+    die "You must supply a name to nameIsAnnotated" unless defined $name && length $name;
     
     my $aspect = $args{'aspect'};
 

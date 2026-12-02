@@ -73,7 +73,7 @@ use diagnostics;
 
 use vars qw ($PACKAGE $VERSION);
 
-$VERSION = '0.87';
+$VERSION = '0.88';
 $PACKAGE = "GO::Node";
 
 # CLASS CONSTANTS
@@ -454,7 +454,7 @@ sub lengthOfShortestPathToRoot{
 
     }
 
-    return $minLength;
+    return defined $minLength ? $minLength : 0;
 
 }
 

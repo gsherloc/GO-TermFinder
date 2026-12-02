@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use diagnostics;
 
-use Test::More tests => 6;
+use Test::More tests => 7;
 
 # File       : GO-Node.t
 # Author     : Gavin Sherlock
@@ -24,6 +24,7 @@ my $node = GO::Node->new(goid => $goid,
 # check that we're the right kind of object
 
 isa_ok($node, "GO::Node");
+is($node->lengthOfShortestPathToRoot, 0, 'A root has shortest path length zero');
 
 # check the object implements all the methods in the API
 
