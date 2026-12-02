@@ -1742,7 +1742,7 @@ sub __restoreVariables{
 
     my ($self, $hashRef) = @_;
 
-    foreach my $key (%{$hashRef}){
+    foreach my $key (keys %{$hashRef}){
 
       $self->{$key} = $hashRef->{$key};
 
