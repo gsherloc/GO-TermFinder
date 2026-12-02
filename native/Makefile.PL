@@ -32,7 +32,7 @@ my %makeArgs = (
     'NAME'   => 'GO::TermFinder::Native',
     'LIBS'   => ['-lm'],
     'CC'     => $CC,
-    'LD'     => '$(CC)',
+    'LD'     => $CC,
     'OBJECT' => 'Distributions.o Native_wrap.o',
 );
 
