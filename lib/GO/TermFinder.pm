@@ -1119,6 +1119,9 @@ sub __determineDatabaseIdsFromGenes{
 		
 		}
 
+		$genes{$gene} = undef;
+		next;
+
 	    }
 	    
 	}else{
