@@ -580,7 +580,7 @@ sub __init{
 
 	@line = split("\t", $_, -1);
 
-	next if $line[$kNotColumn] eq 'NOT'; # skip annotations NOT to a GOID
+	next if $line[$kNotColumn] =~ /(?:^|\|)NOT(?:\||$)/; # skip annotations NOT to a GOID
 
 	($databaseId, $goid, $aspect) = @line[$kDatabaseIdColumn, $kGoidColumn, $kAspectColumn];
 	($standardName, $aliases)     = @line[$kStandardNameColumn, $kAliasesColumn];

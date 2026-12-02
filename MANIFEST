@@ -47,3 +47,4 @@ t/GO-OntologyProvider-OboParser.t
 t/GO-TermFinder-Native.t
 t/GO-TermFinder-Obo.t
 VERSION
+t/GTF-001-compound-NOT.t
