@@ -39,6 +39,9 @@ Revision history for GO-TermFinder group of modules.
 
     - Detect and reject cyclic ontology paths (GTF-010).
 
+    Thanks to Ricardo Pinho for reporting the six issues tracked as
+    GTF-001, GTF-004, GTF-005, GTF-007, GTF-009, and GTF-010.
+
     - Correct restoration of internal variables following simulations
       (GTF-011).
 
