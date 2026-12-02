@@ -260,4 +260,26 @@ checkFDR(
     ]
 );
 
+my @observed = (0, 0, 0.02, 0.02, 0.08, 0.11, 0.3, 0.5, 1, 1);
+my @draws = (
+    [0, 0, 0.02, 0.3, 1],
+    [],
+    [0.01, 0.02, 0.02, 0.11, 0.11, 0.5, 1],
+    [0, 0.01, 0.02, 0.05, 0.07, 0.08, 0.10, 0.11, 0.2, 0.3, 0.5, 1, 1],
+    [0.5, 0.5],
+);
+my @reference;
+for my $cutoff (@observed) {
+    my $discoveries = grep { $_ <= $cutoff } @observed;
+    my $simulated_discoveries = 0;
+    for my $simulation (0..49) {
+        $simulated_discoveries += grep { $_ <= $cutoff } @{$draws[$simulation % @draws]};
+    }
+    my $mean = $simulated_discoveries / 50;
+    my $rate = $mean / $discoveries;
+    $rate = 1 if $rate > 1;
+    push @reference, [$mean, $rate, $rate * $discoveries];
+}
+checkFDR('Sorted sweep agrees with independent counts at every cutoff', \@observed, \@draws, \@reference);
+
 done_testing();

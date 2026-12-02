@@ -1,5 +1,15 @@
 Revision history for GO-TermFinder group of modules.
 
+0.89  2026-12-02
+
+    - Reject OBO inputs without a root in the selected aspect.
+    - Align HTML result rows when some displayed terms lack FDR values.
+    - Count simulated FDR discoveries in one pass per sorted draw.
+    - Speed up OBO loading by reusing computed ancestor paths.
+    - Add integration tests for saved providers, HTML and text reports,
+      and branching ontology paths.
+    - Document the serialization limit for full-size OBO graphs.
+
 0.88  2026-12-02
 
     - Preserve unannotated background members in simulated draws.

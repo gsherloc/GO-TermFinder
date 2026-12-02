@@ -45,6 +45,8 @@ t/GO-AnnotationProvider-AnnotationParser.t
 t/GO-Node.t
 t/GO-OntologyProvider-OboParser.t
 t/GO-Parser-Errors.t
+t/GO-Provider-RoundTrip.t
+t/GO-Report-Integration.t
 t/GO-TermFinder-Native-Numerical.t
 t/GO-TermFinder-Native.t
 t/GO-TermFinder-Obo.t

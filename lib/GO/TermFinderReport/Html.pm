@@ -56,7 +56,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.88';
+$VERSION = '0.89';
 
 use CGI qw/:all :html3/;
 
@@ -183,8 +183,7 @@ Optional arguments:
 
     my $replacementText = "<REPLACE_THIS>";
 
-    my $rows;
-    my $numRows = 0;
+    my @rows;
 
     my $hasFdr = 0;
     my $hasUncorrected = 0;
@@ -283,30 +282,31 @@ Optional arguments:
 
 	my ($fdr, $falsePositives);
 
-	if (exists ($pvalue->{FDR_RATE})){
+	if (defined $pvalue->{FDR_RATE}){
 
 	    $hasFdr = 1;
 
 	    $fdr = sprintf ("%.2f%%", $pvalue->{FDR_RATE} * 100);
 
-	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES});
+	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES})
+		if defined $pvalue->{EXPECTED_FALSE_POSITIVES};
 
 	}
 
 	$value .= ' (uncorrected)' unless $isCorrected;
-	$rows .= $self->_oneRow($goColumn, $frequency,
-				$genomeFrequency, $value, $loci, $fdr,
-				$falsePositives);
-
-	$numRows++;
+	push @rows, [$goColumn, $frequency, $genomeFrequency, $value,
+		     $loci, $fdr, $falsePositives];
 
     }
 
     # print the table out, if there were any rows
 
-    $self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected) if ($numRows > 0);
+    if (@rows){
+	my $rows = join '', map { $self->_oneRow(@{$_}, $hasFdr) } @rows;
+	$self->_printTable($fh, $rows, $aspect, $cutoff, $hasFdr, $hasUncorrected);
+    }
 
-    return $numRows;
+    return scalar @rows;
 
 }
 
@@ -317,20 +317,18 @@ sub _oneRow{
 # based on what was passed in.
 
     my ($self, $goColumn, $frequency, $genomeFrequency, $pvalue,
-	$loci, $fdr, $falsePositives) = @_;
+	$loci, $fdr, $falsePositives, $hasFdr) = @_;
 
     my $row = td($goColumn).
 	      td($frequency).
 	      td($genomeFrequency).
 	      td($pvalue);
 
-    if (defined($fdr)){
+    if ($hasFdr || defined $fdr){
 
-	$row .= td($fdr).td($falsePositives);
+	$row .= td(defined $fdr ? $fdr : '').td(defined $falsePositives ? $falsePositives : '');
 
     }
-	      td($loci);
-
     $row .= td($loci);
 
     return Tr($row);

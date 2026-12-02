@@ -98,7 +98,7 @@ use vars qw ($PACKAGE $VERSION $WARNINGS);
 use GO::Node;
 use GO::TermFinder::Native;
 
-$VERSION = '0.88';
+$VERSION = '0.89';
 $PACKAGE = 'GO::TermFinder';
 
 $WARNINGS = 1; # toggle this to zero if you don't want warnings
@@ -1940,38 +1940,12 @@ sub __calculateFDR{
 
 	next if !@pvals;
 
-	# now we look at the best pvalue for the random genes, and
-	# determine whether it is more significant that any of the
-	# p-values generated for the real genes.  We will keep a count
-	# of how many times we see a p-value that is better than one
-	# calculated with the real genes, on a per simulation basis
-
-	# if we go through the p-values for the real nodes in reverse
-	# order (we reversed them above), then we can quit out of the
-	# loop as soon as we have a p-value better than the best one
-	# generated from the random genes
-
+	my $matched = 0;
+	my $numSimulated = scalar @pvals;
 	foreach my $realHypothesis (@realHypotheses){
-
-	    # count the number of nodes that this simulation has
-	    # generated a P_VALUE that is better than the P_VALUE for
-	    # the currently considered hypothesis.
-
-	    foreach my $pval (@pvals){
-
-		# finish considering this real hypothesis as soon as
-		# we see a pvalue that is worse from the simulated
-		# data
-
-		last if ($pval->{PVALUE} > $realHypothesis->{PVALUE});
-
-		# if we get here, our simulated pvalue must exceed the
-		# pvalue associated with the real hypothesis
-
-		$realHypothesis->{FDR_OBSERVATIONS}++;
-		
-	    }
-
+	    my $cutoff = $realHypothesis->{PVALUE};
+	    $matched++ while $matched < $numSimulated && $pvals[$matched]->{PVALUE} <= $cutoff;
+	    $realHypothesis->{FDR_OBSERVATIONS} += $matched if $matched;
 	}
 
     }

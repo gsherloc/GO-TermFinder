@@ -116,7 +116,7 @@ use Storable qw (nstore);
 
 use IO::File;
 
-our $VERSION = '0.88';
+our $VERSION = '0.89';
 our $PACKAGE = "GO::OntologyProvider::OntologyOboParser";
 
 ##################################################################
@@ -342,7 +342,7 @@ sub __init { # okay
 
     # process the final node
 
-    if ($namespace eq $aspect && $isValidEntry) {
+    if ($isValidEntry && $namespace eq $aspect) {
     
 	$self->__processNode(\@entryLine);
 
@@ -353,6 +353,9 @@ sub __init { # okay
     # now populate ancestor paths for each node.
 
     $self->__populatePaths;
+
+    die "OBO file ".$self->__file.": no root found for the $aspect aspect.\n"
+	unless defined $self->rootNode;
 
 }
 
@@ -500,162 +503,50 @@ sub __createNode {
 ###############################################################################
 sub __populatePaths {
 ###############################################################################
-# in this method, we populate all the paths to the root for each node
-# in the ontology.  To do this, we have to call the recursive method,
-# __findAncestor(), which will build up each path from a node to the
-# root, and when it reaches the end of the path (the root itself),
-# will add that path via the Node method addPathToRoot.
-
-# POSSIBLE ALTERNATIVE APPROACH
-#
-# Profiling of the OboParser reveals that when building the ontology,
-# ~77% of the time is spent in the recursive __findAncestor().  Thus,
-# if a way could be found to decrease the number of recursive calls to
-# that method, it might significantly positively impact the runtime
-# performance.
-#
-# A possible alternative approach to the current method, might be to
-# simply populate paths for every leaf node (we would need to know who
-# they are), and as their paths are populated, also populate the paths
-# for their ancestors as well, as the paths from the ancestors are
-# subparts of the paths from leaves to the root.  However, care would
-# have to be taken to not add the same path twice, as there would be
-# issues with when a leaf has two or more paths to a particular node,
-# whose paths are then being added.  Note also, if you encounter a
-# node for whom you have already added paths, you don't need to add
-# them again, so this might significantly save the number of recursive
-# calls required.
-
     my $self = shift;
+    my $nodes = $self->{$kNodes};
+    my $parents = $self->{$kParent};
 
-    # go through each GO node in the $kParent hash, the keys of which
-    # are the goids that are parents of a given node.
-
-    foreach my $childGoid ( keys %{$self->{$kParent}} ) {
-
-	# note, we directly access the kNodes hash here, rather than
-	# use nodeFromId().  This is for performance reasons only -
-	# accessing the kNodes hash directly in this method, and the
-	# __findAncestor method shaces about 40% of the runtime off of
-	# the time taken to populate all the paths.
-
-	my $childNode =  $self->{$kNodes}{$childGoid};
-
-	# now go through each of this child's parents
-
-	foreach my $parentGoid (@{$self->{$kParent}{$childGoid}}) {
-
-	    ### Note, there has been a case in the obo file where
-	    ### there was an error, and a node was listed as having
-	    ### parent in a different aspect.  This results in a fatal
-	    ### run time error, as when the parser reads the file, it
-	    ### only keeps nodes of a given aspect, and is thus left
-	    ### with a dangling reference.  In this case, parentNode
-	    ### will be undef, and the call to addParentNodes ends up
-	    ### in a run time error.  We can add some logic here to
-	    ### give a better error message.
-
-	    my $parentNode = $self->{$kNodes}{$parentGoid} 
-
-	    || do { 
-
-		die "OBO file ".$self->__file.": parent $parentGoid of ".$childNode->goid." is missing in the selected aspect.\n";
-
-	    };
-
-	    ### create connections between child node and its parent	    
-
+    foreach my $childGoid (keys %{$parents}){
+	my $childNode = $nodes->{$childGoid};
+	foreach my $parentGoid (@{$parents->{$childGoid}}){
+	    my $parentNode = $nodes->{$parentGoid}
+		or die "OBO file ".$self->__file.": parent $parentGoid of $childGoid is missing in the selected aspect.\n";
 	    $childNode->addParentNodes($parentNode);
-  
 	    $parentNode->addChildNodes($childNode);
-
-	    # begin to build the ancestor path, starting with this
-	    # parent
-
-	    my @path = ($parentNode);
-
-	    if (exists $self->{$kParent}{$parentGoid}){
-
-		# if this parent has parents, then we continue to
-		# build the path upwards to the root.  We pass in the
-		# child node, so that each path which reaches the root
-		# can be added during the recursive calls to find
-		# ancestor
-
-		$self->__findAncestors($childNode,
-				       $parentGoid,
-				       \@path); 
-
-	    }else{
-
-		# otherwise, the path only contains the root, and we add it.
-
-		$childNode->addPathToRoot(@path);
-
-	    }
-
 	}
-
     }
 
+    my %state;
+    $self->__populateNodePaths($_, \%state) for keys %{$parents};
 }
 
-#######################################################################  
-sub __findAncestors { 
-#######################################################################  
-# Usage:
-#
-#    $self->__findAncestor($childNode,
-#                          $parentGoid, 
-#                          $pathArrayRef);
-#
-# This method looks through each goid in hash %{$self->{$kParent}} to
-# find all ancestors and push everything to @{$pathArrayRef}..And if
-# there is no ancestor found for the $parentGoid, it just add the path
-# to the child node.
+###############################################################################
+sub __populateNodePaths {
+###############################################################################
+    my ($self, $goid, $state) = @_;
 
-    my ($self, $childNode, $parentGoid, $pathArrayRef) = @_;
-
-    # go through each immediate parent of the passed in parent 
-
-    foreach my $ancestorGoid (@{$self->{$kParent}{$parentGoid}}) {
-
-        die "Cycle in ontology involving $ancestorGoid\n"
-            if $ancestorGoid eq $childNode->goid ||
-               grep { defined($_) && $_->goid eq $ancestorGoid } @{$pathArrayRef};
-
-	# add the ancestor node to our path to the root which is being
-	# built
-
-	push (@{$pathArrayRef}, $self->{$kNodes}{$ancestorGoid});
-
-	if (exists $self->{$kParent}{$ancestorGoid}){
-
-	    # if this ancestor has parents, continue building the
-	    # paths to the root recursively up the DAG
-
-	    $self->__findAncestors($childNode,
-				   $ancestorGoid, 
-				   $pathArrayRef);
-
-	}else {
-
-	    $childNode->addPathToRoot(reverse @{$pathArrayRef});
-
-	}
-
-	# because there are multiple paths to the root for most nodes,
-	# we have now remove the current ancestor from this time
-	# through the loop so that the path is reset to the original
-	# condition that it was in when passed in to this method
-
-	pop @{$pathArrayRef};
-
+    if (exists $state->{$goid}){
+	die "Cycle in ontology involving $goid\n" if $state->{$goid} eq 'visiting';
+	return;
     }
 
+    $state->{$goid} = 'visiting';
+    my $node = $self->{$kNodes}{$goid};
+    foreach my $parentGoid (@{$self->{$kParent}{$goid} || []}){
+	$self->__populateNodePaths($parentGoid, $state);
+	my $parent = $self->{$kNodes}{$parentGoid};
+	my @paths = $parent->pathsToRoot;
+	if (@paths){
+	    $node->addPathToRoot(@{$_}, $parent) for @paths;
+	}else{
+	    $node->addPathToRoot($parent);
+	}
+    }
+    $state->{$goid} = 'complete';
 }
 
-############################################################################
+###############################################################################
 sub __nodeIsAlreadyCreated { # okay
 ############################################################################
 # This private method returns a boolean to indicate whether a node has
@@ -906,16 +797,9 @@ object construction, will be used, with .obj appended.  If the object
 was instantiated from a file with a .obj suffix, then the same
 filename would be used, if none were provided.
 
-This method currently causes a segfault on MacOSX (at least 10.1.5 ->
-10.2.3), with perl 5.6, and Storable 1.0.14, when trying to store the
-process ontology.  This failure occurs using either store, or nstore,
-and is manifested by a segmentation fault.  It has not been
-investigated whether this is a perl problem, or a Storable problem
-(which has large amounts of C-code).  This does not cause a
-segmentation on Solaris, using perl 5.6.1 and Storable 1.0.13.  This
-does not make it clear whether it is a MacOSX problem or a perl
-problem or not.  It should be noted that newer versions of both perl
-and Storable exist, and the code should be tested with those as well.
+Serializing a full-size ontology can exceed Storable's recursion
+limit. If this occurs, load the OBO file directly and reuse the loaded
+provider for multiple analyses within the same process.
 
 Usage: 
 

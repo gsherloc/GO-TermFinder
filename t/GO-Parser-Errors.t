@@ -63,6 +63,20 @@ is_a: GO:9000002
 OBO
 rejects('Dangling parent', sub { $obo_class->new(ontologyFile => $dangling, aspect => 'P') },
     qr/parent GO:9000002 of GO:9000001 is missing/);
+my @root_warnings;
+{
+    local $SIG{__WARN__} = sub { push @root_warnings, @_ };
+    for my $case (
+        ['Empty ontology', fixture('empty.obo', ''), 'P', 'biological_process'],
+        ['Header-only ontology', fixture('header-only.obo', "format-version: 1.2\n"), 'P', 'biological_process'],
+        ['Ontology lacks requested aspect', $obo, 'C', 'cellular_component'],
+    ) {
+        my ($label, $path, $aspect, $namespace) = @$case;
+        rejects($label, sub { $obo_class->new(ontologyFile => $path, aspect => $aspect) },
+            qr/\Q$path\E: no root found for the \Q$namespace\E aspect/);
+    }
+}
+is_deeply(\@root_warnings, [], 'Missing roots give one exception without warnings');
 my $ontology = $obo_class->new(ontologyFile => $obo, aspect => 'P');
 ok($ontology->nodeFromId('GO:0008150'), 'Valid ontology still loads after errors');
 
