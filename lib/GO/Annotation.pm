@@ -36,7 +36,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = 0.11;
+$VERSION = '0.87';
 
 1; # to make perl happy
 

@@ -1,5 +1,63 @@
 Revision history for GO-TermFinder group of modules.
 
+0.87  (unreleased)
+
+    BUG FIXES
+
+    - Correct handling of compound annotation qualifiers containing NOT
+      (GTF-001).
+
+    - Correct false discovery rate calculations when multiple GO terms
+      have identical p-values (GTF-004).
+
+    - Correct construction of the background population used for
+      simulation-based multiple testing correction (GTF-005).
+
+    - Recognize obsolete OBO terms independently of tag ordering
+      (GTF-007).
+
+    - Correct handling of interleaved term and non-term OBO stanzas
+      (GTF-009).
+
+    - Detect and reject cyclic ontology paths (GTF-010).
+
+    - Correct restoration of internal variables following simulations
+      (GTF-011).
+
+    - Correct Bonferroni-adjusted p-values when only one hypothesis
+      is tested (GTF-012).
+
+    - Correct database identifier lookup for mapped standard gene
+      names (GTF-013).
+
+    - Prevent ambiguous gene aliases from affecting the resolution
+      of other genes in the input list (GTF-014).
+
+    - Correct initialization of the native factorial cache for
+      zero-sized populations (GTF-015).
+
+    TESTING
+
+    - Add regression tests for each of the above bug fixes.
+    - Add integration tests for gene identifier resolution.
+    - Add numerical accuracy tests for hypergeometric probabilities,
+      using independently calculated reference values for populations
+      of up to 100,000 genes.
+    - Improve numerical comparisons in existing native-code tests.
+
+    BUILD AND DISTRIBUTION
+
+    - Regenerate native Perl bindings using SWIG 4.5.1.
+    - Support explicit regeneration of SWIG bindings without requiring
+      SWIG for ordinary installation.
+    - Replace recursive compiler discovery with direct PATH lookup.
+    - Remove redundant C++ standard library linkage.
+    - Resolve compilation warnings on Apple Silicon macOS.
+    - Modernize CPAN distribution metadata.
+    - Add GitHub repository and issue tracker information.
+    - Synchronize Perl module versions with the distribution version.
+    - Update distribution manifest and installation documentation.
+
 0.86 Thu Nov 19 09:25:53 2009
 
         Constrain the p-value to not be more than 1, which sometimes

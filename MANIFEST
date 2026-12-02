@@ -30,7 +30,6 @@ lib/GO/View/GD.pm
 LICENSE
 Makefile.PL
 MANIFEST
-META.yml			Module meta-data (added by MakeMaker)
 native/Distributions.cxx
 native/Distributions.hxx
 native/Makefile.PL
@@ -46,7 +45,6 @@ t/GO-Node.t
 t/GO-OntologyProvider-OboParser.t
 t/GO-TermFinder-Native.t
 t/GO-TermFinder-Obo.t
-VERSION
 t/GTF-001-compound-NOT.t
 t/GTF-007-obsolete-tag-order.t
 t/GTF-009-interleaved-stanzas.t
@@ -59,3 +57,6 @@ t/GTF-013-standard-name-mapping.t
 t/GTF-014-ambiguous-alias-order.t
 t/GTF-gene-resolution-integration.t
 t/GTF-015-zero-population.t
+t/GO-TermFinder-Native-Numerical.t
+t/data/probability_references.tsv
+tools/generate_probability_references.py
