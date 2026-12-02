@@ -48,3 +48,4 @@ t/GO-TermFinder-Native.t
 t/GO-TermFinder-Obo.t
 VERSION
 t/GTF-001-compound-NOT.t
+t/GTF-007-obsolete-tag-order.t
