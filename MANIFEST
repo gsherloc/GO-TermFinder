@@ -58,3 +58,4 @@ t/GTF-012-single-hypothesis-bonferroni.t
 t/GTF-013-standard-name-mapping.t
 t/GTF-014-ambiguous-alias-order.t
 t/GTF-gene-resolution-integration.t
+t/GTF-015-zero-population.t

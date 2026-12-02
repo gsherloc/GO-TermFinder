@@ -138,16 +138,16 @@ Distributions::computeLogNCr(const int n,
     (this->logFactorial(r) + this->logFactorial(n - r));
 }
 
-void 
+void
 Distributions::buildLogFactorialCache()
 {
   this->_logFactorialCache.resize(this->_maxPopulationSize + 1);
 
   this->_logFactorialCache[0] = 0;
-  this->_logFactorialCache[1] = 0;
 
-  for (int i = 2; i < this->_maxPopulationSize + 1; i++) {
-    this->_logFactorialCache[i] = this->_logFactorialCache[i - 1] + log(i);
+  for (int i = 1; i <= this->_maxPopulationSize; i++) {
+    this->_logFactorialCache[i] =
+      this->_logFactorialCache[i - 1] + log(i);
   }
 }
 
