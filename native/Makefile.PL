@@ -40,4 +40,8 @@ if (CYGWIN) {
     $makeArgs{LDDLFLAGS} = q[-shared];
 }
 
+if ($^O eq 'linux') {
+    $makeArgs{dynamic_lib} = { OTHERLDFLAGS => '-lstdc++' };
+}
+
 WriteMakefile(%makeArgs);
