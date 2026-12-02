@@ -4,7 +4,6 @@ package GO::Node;
 # Author      : Gavin Sherlock
 # Date Begun  : December 23rd 2002
 
-# $Id: Node.pm,v 1.11 2007/03/18 02:54:46 sherlock Exp $ 
 
 # License information (the MIT license)
 
@@ -958,6 +957,6 @@ Usage:
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
 
 =cut

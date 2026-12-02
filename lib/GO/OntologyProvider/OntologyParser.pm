@@ -5,7 +5,6 @@ package GO::OntologyProvider::OntologyParser;
 # Date Begun : Summer 2001
 # Rewritten  : September 29th 2002
 
-# $Id: OntologyParser.pm,v 1.19 2007/03/18 03:11:19 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -784,7 +783,7 @@ Usage:
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
     Elizabeth Boyle; ell@mit.edu
 
 =cut

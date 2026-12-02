@@ -5,7 +5,6 @@ package GO::AnnotationProvider::AnnotationParser;
 # Date Begun : Summer 2001
 # Rewritten  : September 25th 2002
 
-# $Id: AnnotationParser.pm,v 1.35 2008/05/13 23:06:16 sherlock Exp $
 
 # Copyright (c) 2003 Gavin Sherlock; Stanford University
 
@@ -580,14 +579,29 @@ sub __init{
 
 	@line = split("\t", $_, -1);
 
+	if (@line < $kNumColumnsInFile){
+	    warn "$file line $.: expected at least $kNumColumnsInFile annotation columns; skipping record.\n";
+	    next;
+	}
+
 	next if $line[$kNotColumn] =~ /(?:^|\|)NOT(?:\||$)/; # skip annotations NOT to a GOID
 
 	($databaseId, $goid, $aspect) = @line[$kDatabaseIdColumn, $kGoidColumn, $kAspectColumn];
 	($standardName, $aliases)     = @line[$kStandardNameColumn, $kAliasesColumn];
 
-	if ($databaseId eq ""){
+	my $error;
+	if ($databaseId !~ /\S/){
+	    $error = 'missing database ID';
+	}elsif ($standardName !~ /\S/){
+	    $error = 'missing standard name';
+	}elsif ($goid !~ /\AGO:[0-9]+\z/){
+	    $error = 'missing or invalid GO ID';
+	}elsif ($aspect !~ /\A[PFC]\z/){
+	    $error = 'missing or invalid aspect';
+	}
 
-	    print "On line $. there is a missing databaseId, so it will be ignored.\n";
+	if (defined $error){
+	    warn "$file line $.: $error; skipping record.\n";
 	    next;
 
 	}
@@ -1886,9 +1900,6 @@ Usage:
 
 CVS info is listed here:
 
- # $Author: sherlock $
- # $Date: 2008/05/13 23:06:16 $
- # $Log: AnnotationParser.pm,v $
  # Revision 1.35  2008/05/13 23:06:16  sherlock
  # updated to fix bug with querying with a name that was unambiguous when
  # taking its casing into account.
@@ -1929,6 +1940,6 @@ CVS info is listed here:
 
 Elizabeth Boyle, ell@mit.edu
 
-Gavin Sherlock,  sherlock@genome.stanford.edu
+Gavin Sherlock,  gsherloc@stanford.edu
 
 =cut

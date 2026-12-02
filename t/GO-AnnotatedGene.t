@@ -11,7 +11,6 @@ BEGIN { plan tests => 17 };
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2002
 
-# $Id: GO-AnnotatedGene.t,v 1.2 2007/03/18 01:37:14 sherlock Exp $
 
 # This file forms a set of tests for the GO::AnnotatedGene class
 

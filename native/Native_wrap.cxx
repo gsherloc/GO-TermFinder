@@ -1703,6 +1703,8 @@ SWIGEXPORT void SWIG_init (pTHXo_ CV* cv);
 #endif
 
 
+#include <climits>
+#include <exception>
 #include "Distributions.hxx"
 
 
@@ -1895,8 +1897,6 @@ extern "C" {
 XS(_wrap_new_Distributions) {
   {
     int arg1 ;
-    int val1 ;
-    int ecode1 = 0 ;
     int argvi = 0;
     Distributions *result = 0 ;
     dXSARGS;
@@ -1904,12 +1904,24 @@ XS(_wrap_new_Distributions) {
     if ((items < 1) || (items > 1)) {
       SWIG_croak("Usage: new_Distributions(maxPopulationSize);");
     }
-    ecode1 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(0), &val1);
-    if (!SWIG_IsOK(ecode1)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode1), "in method '" "new_Distributions" "', argument " "1"" of type '" "int""'");
-    } 
-    arg1 = static_cast< int >(val1);
-    result = (Distributions *)new Distributions(arg1);
+    {
+      if (!SvOK(ST(0)) || SvROK(ST(0)) || !looks_like_number(ST(0))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(0));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg1 = static_cast<int>(value);
+    }
+    {
+      try {
+        result = (Distributions *)new Distributions(arg1);
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = SWIG_NewPointerObj(SWIG_as_voidptr(result), SWIGTYPE_p_Distributions, SWIG_OWNER | SWIG_SHADOW); argvi++ ;
     
     XSRETURN(argvi);
@@ -1936,7 +1948,13 @@ XS(_wrap_delete_Distributions) {
       SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "delete_Distributions" "', argument " "1"" of type '" "Distributions *""'"); 
     }
     arg1 = reinterpret_cast< Distributions * >(argp1);
-    delete arg1;
+    {
+      try {
+        delete arg1;
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = &PL_sv_undef;
     
     XSRETURN(argvi);
@@ -1956,14 +1974,6 @@ XS(_wrap_Distributions_pValueByHypergeometric) {
     int arg5 ;
     void *argp1 = 0 ;
     int res1 = 0 ;
-    int val2 ;
-    int ecode2 = 0 ;
-    int val3 ;
-    int ecode3 = 0 ;
-    int val4 ;
-    int ecode4 = 0 ;
-    int val5 ;
-    int ecode5 = 0 ;
     int argvi = 0;
     double result;
     dXSARGS;
@@ -1976,27 +1986,57 @@ XS(_wrap_Distributions_pValueByHypergeometric) {
       SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "Distributions_pValueByHypergeometric" "', argument " "1"" of type '" "Distributions *""'"); 
     }
     arg1 = reinterpret_cast< Distributions * >(argp1);
-    ecode2 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(1), &val2);
-    if (!SWIG_IsOK(ecode2)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode2), "in method '" "Distributions_pValueByHypergeometric" "', argument " "2"" of type '" "int""'");
-    } 
-    arg2 = static_cast< int >(val2);
-    ecode3 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(2), &val3);
-    if (!SWIG_IsOK(ecode3)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode3), "in method '" "Distributions_pValueByHypergeometric" "', argument " "3"" of type '" "int""'");
-    } 
-    arg3 = static_cast< int >(val3);
-    ecode4 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(3), &val4);
-    if (!SWIG_IsOK(ecode4)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode4), "in method '" "Distributions_pValueByHypergeometric" "', argument " "4"" of type '" "int""'");
-    } 
-    arg4 = static_cast< int >(val4);
-    ecode5 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(4), &val5);
-    if (!SWIG_IsOK(ecode5)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode5), "in method '" "Distributions_pValueByHypergeometric" "', argument " "5"" of type '" "int""'");
-    } 
-    arg5 = static_cast< int >(val5);
-    result = (double)(arg1)->pValueByHypergeometric(arg2,arg3,arg4,arg5);
+    {
+      if (!SvOK(ST(1)) || SvROK(ST(1)) || !looks_like_number(ST(1))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(1));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg2 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(2)) || SvROK(ST(2)) || !looks_like_number(ST(2))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(2));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg3 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(3)) || SvROK(ST(3)) || !looks_like_number(ST(3))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(3));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg4 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(4)) || SvROK(ST(4)) || !looks_like_number(ST(4))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(4));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg5 = static_cast<int>(value);
+    }
+    {
+      try {
+        result = (double)(arg1)->pValueByHypergeometric(arg2,arg3,arg4,arg5);
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = SWIG_From_double  SWIG_PERL_CALL_ARGS_1(static_cast< double >(result)); argvi++ ;
     
     
@@ -2024,14 +2064,6 @@ XS(_wrap_Distributions_hypergeometric) {
     int arg5 ;
     void *argp1 = 0 ;
     int res1 = 0 ;
-    int val2 ;
-    int ecode2 = 0 ;
-    int val3 ;
-    int ecode3 = 0 ;
-    int val4 ;
-    int ecode4 = 0 ;
-    int val5 ;
-    int ecode5 = 0 ;
     int argvi = 0;
     double result;
     dXSARGS;
@@ -2044,27 +2076,57 @@ XS(_wrap_Distributions_hypergeometric) {
       SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "Distributions_hypergeometric" "', argument " "1"" of type '" "Distributions *""'"); 
     }
     arg1 = reinterpret_cast< Distributions * >(argp1);
-    ecode2 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(1), &val2);
-    if (!SWIG_IsOK(ecode2)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode2), "in method '" "Distributions_hypergeometric" "', argument " "2"" of type '" "int""'");
-    } 
-    arg2 = static_cast< int >(val2);
-    ecode3 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(2), &val3);
-    if (!SWIG_IsOK(ecode3)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode3), "in method '" "Distributions_hypergeometric" "', argument " "3"" of type '" "int""'");
-    } 
-    arg3 = static_cast< int >(val3);
-    ecode4 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(3), &val4);
-    if (!SWIG_IsOK(ecode4)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode4), "in method '" "Distributions_hypergeometric" "', argument " "4"" of type '" "int""'");
-    } 
-    arg4 = static_cast< int >(val4);
-    ecode5 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(4), &val5);
-    if (!SWIG_IsOK(ecode5)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode5), "in method '" "Distributions_hypergeometric" "', argument " "5"" of type '" "int""'");
-    } 
-    arg5 = static_cast< int >(val5);
-    result = (double)(arg1)->hypergeometric(arg2,arg3,arg4,arg5);
+    {
+      if (!SvOK(ST(1)) || SvROK(ST(1)) || !looks_like_number(ST(1))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(1));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg2 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(2)) || SvROK(ST(2)) || !looks_like_number(ST(2))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(2));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg3 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(3)) || SvROK(ST(3)) || !looks_like_number(ST(3))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(3));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg4 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(4)) || SvROK(ST(4)) || !looks_like_number(ST(4))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(4));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg5 = static_cast<int>(value);
+    }
+    {
+      try {
+        result = (double)(arg1)->hypergeometric(arg2,arg3,arg4,arg5);
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = SWIG_From_double  SWIG_PERL_CALL_ARGS_1(static_cast< double >(result)); argvi++ ;
     
     
@@ -2090,10 +2152,6 @@ XS(_wrap_Distributions_logNCr) {
     int arg3 ;
     void *argp1 = 0 ;
     int res1 = 0 ;
-    int val2 ;
-    int ecode2 = 0 ;
-    int val3 ;
-    int ecode3 = 0 ;
     int argvi = 0;
     double result;
     dXSARGS;
@@ -2106,17 +2164,35 @@ XS(_wrap_Distributions_logNCr) {
       SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "Distributions_logNCr" "', argument " "1"" of type '" "Distributions *""'"); 
     }
     arg1 = reinterpret_cast< Distributions * >(argp1);
-    ecode2 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(1), &val2);
-    if (!SWIG_IsOK(ecode2)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode2), "in method '" "Distributions_logNCr" "', argument " "2"" of type '" "int""'");
-    } 
-    arg2 = static_cast< int >(val2);
-    ecode3 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(2), &val3);
-    if (!SWIG_IsOK(ecode3)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode3), "in method '" "Distributions_logNCr" "', argument " "3"" of type '" "int""'");
-    } 
-    arg3 = static_cast< int >(val3);
-    result = (double)(arg1)->logNCr(arg2,arg3);
+    {
+      if (!SvOK(ST(1)) || SvROK(ST(1)) || !looks_like_number(ST(1))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(1));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg2 = static_cast<int>(value);
+    }
+    {
+      if (!SvOK(ST(2)) || SvROK(ST(2)) || !looks_like_number(ST(2))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(2));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg3 = static_cast<int>(value);
+    }
+    {
+      try {
+        result = (double)(arg1)->logNCr(arg2,arg3);
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = SWIG_From_double  SWIG_PERL_CALL_ARGS_1(static_cast< double >(result)); argvi++ ;
     
     
@@ -2137,8 +2213,6 @@ XS(_wrap_Distributions_logFactorial) {
     int arg2 ;
     void *argp1 = 0 ;
     int res1 = 0 ;
-    int val2 ;
-    int ecode2 = 0 ;
     int argvi = 0;
     double result;
     dXSARGS;
@@ -2151,12 +2225,24 @@ XS(_wrap_Distributions_logFactorial) {
       SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "Distributions_logFactorial" "', argument " "1"" of type '" "Distributions *""'"); 
     }
     arg1 = reinterpret_cast< Distributions * >(argp1);
-    ecode2 = SWIG_AsVal_int SWIG_PERL_CALL_ARGS_2(ST(1), &val2);
-    if (!SWIG_IsOK(ecode2)) {
-      SWIG_exception_fail(SWIG_ArgError(ecode2), "in method '" "Distributions_logFactorial" "', argument " "2"" of type '" "int""'");
-    } 
-    arg2 = static_cast< int >(val2);
-    result = (double)(arg1)->logFactorial(arg2);
+    {
+      if (!SvOK(ST(1)) || SvROK(ST(1)) || !looks_like_number(ST(1))) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument");
+      }
+      NV value = SvNV(ST(1));
+      if (!(value >= INT_MIN && value <= INT_MAX) ||
+        static_cast<int>(value) != value) {
+        SWIG_exception_fail(SWIG_ValueError, "Expected an integer argument within native int range");
+      }
+      arg2 = static_cast<int>(value);
+    }
+    {
+      try {
+        result = (double)(arg1)->logFactorial(arg2);
+      } catch (const std::exception &error) {
+        SWIG_exception_fail(SWIG_RuntimeError, error.what());
+      }
+    }
     ST(argvi) = SWIG_From_double  SWIG_PERL_CALL_ARGS_1(static_cast< double >(result)); argvi++ ;
     
     

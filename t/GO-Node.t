@@ -10,7 +10,6 @@ use Test::More tests => 6;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2002
 
-# $Id: GO-Node.t,v 1.4 2007/05/02 16:26:12 sherlock Exp $
 
 # This file forms a set of tests for the GO::Node class
 

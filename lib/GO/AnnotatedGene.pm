@@ -5,7 +5,6 @@ package GO::AnnotatedGene;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: AnnotatedGene.pm,v 1.2 2003/11/26 19:23:52 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -328,6 +327,6 @@ Usage:
 
 =head1 AUTHOR
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

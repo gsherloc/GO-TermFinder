@@ -4,7 +4,6 @@ package GO::OntologyProvider;
 # Author       : Gavin Sherlock
 # Date Begun   : September 23rd 2002
 
-# $Id: OntologyProvider.pm,v 1.7 2004/05/05 22:12:33 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -174,6 +173,6 @@ sub __complainStubMethod{
 
 =head1 AUTHOR
 
-Gavin Sherlock,  sherlock@genome.stanford.edu
+Gavin Sherlock,  gsherloc@stanford.edu
 
 =cut

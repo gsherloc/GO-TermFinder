@@ -1,6 +1,5 @@
 #!/usr/bin/perl
 
-# $Id: termFinderClient.pl,v 1.9 2007/03/18 05:46:39 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -434,6 +433,6 @@ Spellman et al, 1998:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

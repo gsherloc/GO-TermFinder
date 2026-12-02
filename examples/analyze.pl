@@ -1,6 +1,5 @@
 #!/usr/bin/perl
 
-# $Id: analyze.pl,v 1.9 2008/05/14 20:45:37 sherlock Exp $
 
 # Date   : 16th October 2003
 # Author : Gavin Sherlock
@@ -321,6 +320,6 @@ An example output file might look like this:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

@@ -1,0 +1,114 @@
+use strict;
+use warnings;
+use File::Spec;
+use File::Temp qw(tempdir);
+use Test::More;
+use GO::AnnotationProvider::AnnotationParser;
+use GO::OntologyProvider::OboParser;
+
+my $directory = tempdir(CLEANUP => 1);
+my $obo_class = 'GO::OntologyProvider::OboParser';
+my $gaf_class = 'GO::AnnotationProvider::AnnotationParser';
+
+sub fixture {
+    my ($filename, $content) = @_;
+    my $path = File::Spec->catfile($directory, $filename);
+    open my $handle, '>', $path or die "Cannot write $path: $!";
+    print {$handle} $content or die "Cannot write $path: $!";
+    close $handle or die "Cannot close $path: $!";
+    return $path;
+}
+
+sub rejects {
+    my ($label, $operation, $message) = @_;
+    my $returned = eval { $operation->(); 1 };
+    my $error = $@;
+    ok(!$returned, "$label throws");
+    like($error, $message, "$label reports the reason");
+}
+
+my $missing = File::Spec->catfile($directory, 'missing.obo');
+my $valid_content = <<'OBO';
+format-version: 1.2
+
+[Term]
+id: GO:0008150
+name: biological_process
+namespace: biological_process
+OBO
+my $obo = fixture('valid.obo', $valid_content);
+my $wrong_suffix = fixture('ontology.txt', $valid_content);
+my $bad_term = fixture('malformed.obo', $valid_content . <<'OBO');
+
+[Term]
+id: invalid
+name: Broken term
+namespace: biological_process
+OBO
+
+rejects('Missing ontology', sub { $obo_class->new(ontologyFile => $missing, aspect => 'P') }, qr/does not exist/);
+rejects('Directory as ontology', sub { $obo_class->new(ontologyFile => $directory, aspect => 'P') }, qr/is a directory/);
+rejects('Wrong ontology suffix', sub { $obo_class->new(ontologyFile => $wrong_suffix, aspect => 'P') }, qr/must have a \.obo suffix/);
+rejects('Missing ontology aspect', sub { $obo_class->new(ontologyFile => $obo) }, qr/pass the GO aspect/);
+rejects('Unknown ontology aspect', sub { $obo_class->new(ontologyFile => $obo, aspect => 'X') }, qr/Unknown aspect name: X/);
+rejects('Malformed term ID', sub { $obo_class->new(ontologyFile => $bad_term, aspect => 'P') },
+    qr/No GOIDs could be extracted from 'Broken term'/);
+my $ontology = $obo_class->new(ontologyFile => $obo, aspect => 'P');
+ok($ontology->nodeFromId('GO:0008150'), 'Valid ontology still loads after errors');
+
+rejects('Missing annotation file', sub { $gaf_class->new(annotationFile => $missing) }, qr/cannot open/);
+rejects('Missing validation input', sub { $gaf_class->ValidateFile(annotationFile => $missing) }, qr/cannot open/);
+
+my @valid = ('TEST', 'DB1', 'GENE1', '', 'GO:0008150', 'PMID:1', 'TAS', '',
+    'P', '', 'ALIAS1', 'gene', 'taxon:4932', '20261202', 'TEST');
+my @conflict = @valid;
+@conflict[2, 10] = ('GENE2', 'ALIAS2');
+my @bad_column = @valid;
+$bad_column[5] = 'PMID:1| |PMID:2';
+my $clean_gaf = fixture('valid.gaf', "!fixture\n\n" . join("\t", @valid) . "\n");
+is_deeply($gaf_class->ValidateFile(annotationFile => $clean_gaf), [], 'Valid annotation has no diagnostics');
+
+my $bad_gaf = fixture('malformed.gaf', join("\n", '!fixture', '',
+    join("\t", @valid), join("\t", @conflict), join("\t", @bad_column[0..13]), ''));
+my $diagnostics = join "\n", @{$gaf_class->ValidateFile(annotationFile => $bad_gaf)};
+like($diagnostics, qr/Line 4 : DB1 has more than one standard name/, 'Validator reports conflicting standard names');
+like($diagnostics, qr/Line 4 : DB1 has more than one collections of aliases/, 'Validator reports conflicting aliases');
+like($diagnostics, qr/Line 5 has 14\s*columns/, 'Validator reports the short record and its line number');
+like($diagnostics, qr/Line 5 : There is a white-space only value/, 'Validator reports whitespace-only list entries');
+
+my @modern = @valid;
+@modern[1, 2, 3] = ('DB2', 'GENE2', 'involved_in');
+push @modern, '', '';
+my @invalid = (
+    ["TEST\tDB_SHORT\tSHORT", 'expected at least 15 annotation columns'],
+);
+for my $field (
+    [1, '', 'missing database ID'],
+    [2, '', 'missing standard name'],
+    [4, 'not-a-go-id', 'missing or invalid GO ID'],
+    [8, 'X', 'missing or invalid aspect'],
+) {
+    my ($index, $replacement, $reason) = @$field;
+    my @row = @valid;
+    $row[$index] = $replacement;
+    push @invalid, [join("\t", @row), $reason];
+}
+
+my $mixed_gaf = fixture('mixed.gaf', join("\n", '!fixture', join("\t", @valid),
+    (map { $_->[0] } @invalid), join("\t", @modern), ''));
+my (@warnings, $annotations);
+{
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    $annotations = $gaf_class->new(annotationFile => $mixed_gaf);
+}
+is(scalar @warnings, scalar @invalid, 'Ingestion emits one warning per malformed row');
+for my $index (0..$#invalid) {
+    my $line = $index + 3;
+    my $reason = $invalid[$index][1];
+    like($warnings[$index], qr/\Q$mixed_gaf\E line $line: \Q$reason\E/, "Warning for line $line identifies the problem");
+}
+is($annotations->numAnnotatedGenes, 2, 'Only valid records count as annotated genes');
+is_deeply([sort $annotations->allDatabaseIds], [qw(DB1 DB2)], 'Valid legacy and GAF 2.2 rows both load');
+ok(!defined $annotations->databaseIdByName('SHORT'), 'A skipped row does not enter the name index');
+
+done_testing();

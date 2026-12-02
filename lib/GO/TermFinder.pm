@@ -4,7 +4,6 @@ package GO::TermFinder;
 # Author      : Gavin Sherlock
 # Date Begun  : December 31st 2002
 
-# $Id: TermFinder.pm,v 1.52 2009/11/19 17:27:52 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -92,6 +91,7 @@ extremely improbable if the genes had simply been picked at random.
 use strict;
 use warnings;
 use diagnostics;
+use Scalar::Util qw(looks_like_number);
 
 use vars qw ($PACKAGE $VERSION $WARNINGS);
 
@@ -278,7 +278,11 @@ sub __checkAndStoreArgs{
 
     if (exists($args{'totalNumGenes'})){
 
-	$self->{$kArgs}{'totalNumGenes'} = $args{'totalNumGenes'};
+	my $size = $args{'totalNumGenes'};
+	die "totalNumGenes must be a nonnegative integer within native int range."
+	    unless defined($size) && !ref($size) && looks_like_number($size)
+	        && $size >= 0 && $size <= 2147483647 && $size == int($size);
+	$self->{$kArgs}{'totalNumGenes'} = $size;
 
     }
 
@@ -1435,10 +1439,8 @@ sub __calculatePValues{
 
 	next if ($goid eq $rootGoid);
 
-	# skip any that has only one (or zero - could happen for the
-	# aspect goid, as we replaced its counts) annotation in the
-	# background distribution, as by definition these cannot be
-	# overrepresented
+	# Test only terms annotated to at least two query genes.
+	# Direct-only counting can leave the aspect root with zero hits.
 
 	next if ($self->__numAnnotationsToGoId($goid) <= 1);
 

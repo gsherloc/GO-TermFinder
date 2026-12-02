@@ -4,7 +4,6 @@ package GO::Annotation;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: Annotation.pm,v 1.2 2007/03/18 02:53:27 sherlock Exp $
 
 # License information (the MIT license)
 

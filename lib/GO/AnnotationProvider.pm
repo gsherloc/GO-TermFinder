@@ -4,7 +4,6 @@ package GO::AnnotationProvider;
 # Author      : Gavin Sherlock
 # Date Begun  : September 26th 2002
 
-# $Id: AnnotationProvider.pm,v 1.13 2006/07/27 23:59:48 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -708,6 +707,6 @@ sub __complainStubMethod{
 
 =head1 AUTHOR
 
-Gavin Sherlock,  sherlock@genome.stanford.edu
+Gavin Sherlock,  gsherloc@stanford.edu
 
 =cut

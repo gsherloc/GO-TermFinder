@@ -8,7 +8,6 @@ package GO::OntologyProvider::OboParser;
 # Updated to parse the gene ontology info from the obo file.
 # August 2006, Shuai Weng  
 #
-# $Id: OboParser.pm,v 1.4 2007/11/15 18:32:12 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -930,7 +929,7 @@ Usage:
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
     Elizabeth Boyle; ell@mit.edu
     Shuai Weng; shuai@genome.stanford.edu
 

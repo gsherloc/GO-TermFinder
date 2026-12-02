@@ -1,6 +1,5 @@
 #!/usr/bin/perl
 
-# $Id: ancestors.pl,v 1.7 2007/11/15 18:30:47 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -108,6 +107,6 @@ GO node to the root of the ontology, e.g:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

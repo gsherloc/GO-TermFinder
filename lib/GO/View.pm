@@ -307,7 +307,7 @@ sub createImage {
 
     if ($self->graph) {
 
-	$self->{CREATE_IMAGE_ONLY} = 1;
+	local $self->{CREATE_IMAGE_ONLY} = 1;
 
 	return $self->_createAndShowImage;
 	
@@ -602,9 +602,7 @@ sub _init {
 
     $self->_initVariablesFromConfigFile($args{-configFile});
 
-    # only make the graph if we had at least one node passing our p value cutoff
-
-    $self->_createGraph if ($count > 0);
+    $self->_createGraph if !$self->{TERM_FINDER} || $count > 0;
 
 }
 
@@ -1072,7 +1070,7 @@ sub _createAndShowImage {
 
     # if we can get the height and width, we'll get them
 
-    if ($graphText =~ /graph \[bb=\"0,0,([0-9]+),([0-9]+)\" *\]\;/) {
+    if ($graphText =~ /^\s*graph\s*\[\s*bb="0,0,(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)"/m) {
        
 	$width  = $1 * $self->{WIDTH_DISPLAY_RATIO};
 
@@ -1085,13 +1083,13 @@ sub _createAndShowImage {
 	# this seems to be undocumented - I'm not sure under what
 	# circumstances we can't actually get the height and width
 
-	$self->graph->as_png($self->{IMAGE_DIR}."goPath.$$.png");
+	my $imageFile = $self->{IMAGE_FILE};
+	my $renderer = $imageFile =~ /\.gif$/i ? 'as_gif' : 'as_png';
+	$self->graph->$renderer($imageFile);
 
-        return $self->{IMAGE_DIR}."goPath.$$.png";
+	return $imageFile;
 
     }
-
-    my @graphLine = split(/\n/, $graphText);
 
     # add borders sizes to the height and width
 
@@ -1147,57 +1145,21 @@ sub _createAndShowImage {
 
     my (@nodeLine, @edgeLine);
 
-    my $preLine;
-
-    # now go through each line of the output from the graph->as_text method
-
-    foreach my $line (@graphLine) {
-
-	if ($line =~ /\\$/) { 
-
-	    # if it ends with a backslash (i.e. is a wrapped line), we
-	    # simply remove the trailing slash, and any leading
-	    # spaces, and remember it.
-
-	    $line =~ s/\\$//;
-
-	    $line =~ s/^ *//;
-
-	    $preLine .= $line;
-
-	    next;
-
-	}elsif ($preLine && $line =~ /\;$/ && $line !~ / *node[0-9]/) {
-
-	    # if we have some remembered previous line, and this line
-	    # ends in a semi-colon (which terminates the entity), and
-	    # this line does not begin the definition of a node, then
-	    # we add the previous line information to this line, and
-	    # undef the $preLine variable
-
-	    $line = $preLine.$line;
-
-	    undef $preLine;
-
+    $graphText =~ s/\\\n//g;
+    my $quoted = qr/"(?:\\.|[^"\\])*"/;
+    while ($graphText =~ /^[ \t]*node\d+\s*(->\s*node\d+\s*)?\[((?:$quoted|[^"\]])*)\]\s*;/gim) {
+	my ($edge, $attributes) = ($1, $2);
+	my %attributes;
+	while ($attributes =~ /(\w+)\s*=\s*($quoted|[^,\s]+)/g) {
+	    my ($name, $value) = ($1, $2);
+	    $value =~ s/^"(.*)"$/$1/s;
+	    $attributes{$name} = $value;
 	}
-
-	# now store type of entity (nodes vs edges) in different
-	# arrays
-
-	if ($line =~ / *node[0-9]+ *\[(label=.+)\]\;$/i) {
-
-	    # it's a node
-
-	    push(@nodeLine, $1);
-
-	}elsif ($line  =~ / *node[0-9]+ *-> *node[0-9]+ \[pos=\"(.+)\"\]\;$/i) {
-
-	    # it's an edge
-
-	    push(@edgeLine, $1);
-
+	if ($edge) {
+	    push @edgeLine, $attributes{pos} if defined $attributes{pos};
+	} elsif (defined $attributes{label}) {
+	    push @nodeLine, \%attributes;
 	}
-
     }
 
     # add the keys, which are either keys for the p-value colors, or a
@@ -1321,17 +1283,7 @@ sub _drawNode {
 
     # get the label - may or may not be surrounded in quotes
 
-    my $label;
-
-    if ($line =~ /label=\"([^\"]*)\"/){
-    
-	$label = $1;
-
-    }elsif ($line =~ /label=(.+?), /){
-
-	$label = $1;
-	
-    }
+    my $label = $line->{label};
 
     my @label = split(/\\n/, $label);
 
@@ -1339,13 +1291,9 @@ sub _drawNode {
     # don't know where the use of the value '60' comes from.  The documentation for graphviz says that
     # the default scale is actually 72 pixels per inch...
 
-    $line =~ /width=\"([^\"]+)\"/;
-
-    my $boxW = $1 * 60;
-
-    $line =~ /height=\"([^\"]+)\"/;
-
-    my $boxH = $1 * 60;
+    return unless defined $line->{width} && defined $line->{height} && defined $line->{pos};
+    my $boxW = $line->{width} * 60;
+    my $boxH = $line->{height} * 60;
 
     # remove some arbitrary amount based on the label - presumably
     # this is because we're removing the GO id from the label?
@@ -1371,11 +1319,11 @@ sub _drawNode {
     # use that to work out the coordinate of the bounding box for the
     # node.
 
-    $line =~ /pos=\"([0-9]+),([0-9]+)\"/;
-
-    my $x1 = $1 * $self->{WIDTH_DISPLAY_RATIO}-$boxW/2 + $border;
+    my ($centerX, $centerY) = split /,/, $line->{pos};
+    return unless defined $centerY;
+    my $x1 = $centerX * $self->{WIDTH_DISPLAY_RATIO}-$boxW/2 + $border;
     
-    my $y1 = $height - $2 * $self->{HEIGHT_DISPLAY_RATIO} - $boxH/2 + $border + $self->{MOVE_Y};
+    my $y1 = $height - $centerY * $self->{HEIGHT_DISPLAY_RATIO} - $boxH/2 + $border + $self->{MOVE_Y};
 
     my $x2 = $x1 + $boxW;
 
@@ -1613,7 +1561,7 @@ sub _drawEdge {
     # where each pair of coordinates defines a point on the line.
     # Thus to draw the line, we simply connect the points.
 
-    my @point = split(/ /, $line);
+    my @point = split ' ', $line;
 
     # get rid of everything prior to the first point
     
@@ -1623,6 +1571,7 @@ sub _drawEdge {
 
     foreach my $point (@point) {
 
+	next if $point =~ /^[es],/;
 	my ($x, $y) = split(/\,/, $point);
 
 	# modify the x coorfinate to take account of the border and

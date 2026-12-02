@@ -5,7 +5,6 @@ package GO::Reference;
 # Author     : Gavin Sherlock
 # Date Begun : March 9th 2003
 
-# $Id: Reference.pm,v 1.1 2003/10/16 17:51:13 sherlock Exp $
 
 # License information (the MIT license)
 

@@ -1,6 +1,5 @@
 #!/usr/bin/perl
 
-# $Id: children.pl,v 1.8 2007/03/18 05:47:33 sherlock Exp $
 
 # License information (the MIT license)
 
@@ -112,6 +111,6 @@ node, e.g.:
 
 =head1 AUTHORS
 
-Gavin Sherlock, sherlock@genome.stanford.edu
+Gavin Sherlock, gsherloc@stanford.edu
 
 =cut

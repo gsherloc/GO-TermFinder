@@ -146,7 +146,7 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
     my $numGenes = $args{'numGenes'};
     my $totalNum = $args{'totalNum'};
     my $fh       = $args{'fh'}     || \*STDOUT;
-    my $cutoff   = $args{'cutoff'} || 1;
+    my $cutoff   = defined $args{'cutoff'} ? $args{'cutoff'} : 1;
     my $table    = $args{'table'}  || 0;
 
     my $rows;
@@ -170,37 +170,18 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 	next if ($pvalue->{CORRECTED_PVALUE} > $cutoff);
 	
-	# now format the p-value	
-
-	my $value = $pvalue->{CORRECTED_PVALUE};
-
-	# if it's in scientific notation, we want up to two of the decimal places
-
-	$value =~ s/^(.*\.[0-9]{2}).*(e.+)$/$1$2/;
-	
-	# otherwise, we'll take up to five decimal places
-
-	$value =~ s/^(0\.[0-9]{5})[0-9]*$/$1/;
-
-	if (defined ($pvalue->{NUM_OBSERVATIONS}) && $pvalue->{NUM_OBSERVATIONS} == 0){
-
-	    # simulations were used to generate the corrected p-value.
-	    # If we never saw anything better than this p-value in the
-	    # simulations, then prepend a less than sign to the
-	    # corrected p-value
-
-	    $value = "<".$value;
-
-	}
-	
 	if (!$table){
+
+	    my $value = $pvalue->{CORRECTED_PVALUE};
+	    $value = "<".$value
+		if defined $pvalue->{NUM_OBSERVATIONS} && $pvalue->{NUM_OBSERVATIONS} == 0;
 
 	    print $fh 
 
 		"-- $hypothesis of ", scalar @{$pvalues}, " --\n",
 		"GOID\t", $pvalue->{NODE}->goid, "\n",
 		"TERM\t", $pvalue->{NODE}->term, "\n",
-		"CORRECTED P-VALUE\t", $pvalue->{CORRECTED_PVALUE}, "\n",
+		"CORRECTED P-VALUE\t", $value, "\n",
 		"UNCORRECTED P-VALUE\t", $pvalue->{PVALUE}, "\n";
 
 	}else{
@@ -275,6 +256,6 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 
 Gavin Sherlock
 
-sherlock@genome.stanford.edu
+gsherloc@stanford.edu
 
 =cut

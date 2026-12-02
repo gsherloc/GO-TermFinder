@@ -40,7 +40,7 @@ name, or GOID should be put.
                                  numGenes => scalar(@genes),
                                  totalNum => $totalNum,
                                  fh       => \*HTML,
-                                 cutoff   => 0.01,
+                                 pvalueCutOff => 0.01,
                                  geneUrl  => 'http://db.yeastgenome.org/cgi-bin/SGD/locus.pl?locus=<REPLACE_THIS>',
                                  goidUrl  => 'http://amigo.geneontology.org/cgi-bin/amigo/go.cgi?view=details&search_constraint=terms&depth=0&query=<REPLACE_THIS>');
 
@@ -176,7 +176,7 @@ Optional arguments:
     my $numGenes = $args{'numGenes'};
     my $totalNum = $args{'totalNum'};
     my $fh       = $args{'fh'}           || \*STDOUT;
-    my $cutoff   = $args{'pvalueCutOff'} || 1;
+    my $cutoff   = defined $args{'pvalueCutOff'} ? $args{'pvalueCutOff'} : 1;
     my $geneUrl  = $args{'geneUrl'};
     my $goidUrl  = $args{'goidUrl'};
 
@@ -387,6 +387,6 @@ sub _printTable{
 
 Gavin Sherlock
 
-sherlock@genome.stanford.edu
+gsherloc@stanford.edu
 
 =cut

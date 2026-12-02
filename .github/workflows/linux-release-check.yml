@@ -1,0 +1,48 @@
+name: Linux release check
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential perl libperl-dev graphviz libcgi-pm-perl libgd-perl libgraphviz-perl
+          dot -V
+
+      - name: Build and test the unpacked source distribution
+        run: |
+          scratch="$(mktemp -d)"
+          mkdir "$scratch/bin" "$scratch/unpacked"
+          printf '#!/bin/sh\necho "SWIG must not be used to build the source distribution" >&2\nexit 1\n' > "$scratch/bin/swig"
+          chmod +x "$scratch/bin/swig"
+          export PATH="$scratch/bin:$PATH"
+
+          perl Makefile.PL
+          make dist
+          version="$(perl -MExtUtils::MakeMaker -e 'print MM->parse_version("lib/GO/TermFinder.pm")')"
+          archive="GO-TermFinder-$version.tar.gz"
+          tar -xzf "$archive" -C "$scratch/unpacked"
+          cd "$scratch/unpacked/GO-TermFinder-$version"
+          perl -MCPAN::Meta -e 'CPAN::Meta->load_file("META.json")'
+          perl Makefile.PL
+          make
+          make test
