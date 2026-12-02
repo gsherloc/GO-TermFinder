@@ -518,6 +518,31 @@ able to retrieve it.  What it does mean is that you can determine if
 the predominant feature of a set of genes is that they have no
 annotation.
 
+=head2 Obsolete and unrecognized GO identifiers
+
+The Gene Ontology and its associated annotation files are updated
+independently. Consequently, annotation files may contain GO
+identifiers that are not present in the supplied ontology.
+
+Annotations to obsolete or otherwise unrecognized GO identifiers
+are silently ignored. The associated genes remain eligible for
+inclusion in the background population, and any other valid
+annotations associated with those genes are retained.
+
+Genes for which no valid annotations remain in the selected
+ontology aspect are treated as unannotated in that aspect.
+
+Alternative GO identifiers are resolved to their primary
+identifiers, ensuring that annotations to primary and alternative
+identifiers are counted together.
+
+Obsolete GO identifiers are not automatically mapped to suggested
+replacement terms.
+
+For maximum annotation coverage and reproducibility, users are
+encouraged to use ontology and annotation files from the same
+GO release.
+
 If more genes are provided that have been indicated exist in the
 genome (as provided during object construction), then an error message
 will be printed out, and an empty list will be returned.
@@ -1337,35 +1362,34 @@ sub __allGOIDsForDatabaseId{
 	foreach my $goid (@{$self->__annotationProvider->goIdsByDatabaseId(databaseId => $databaseId,
 									   aspect     => $self->aspect)}){
 
-	    # just in case an annotation is to a goid not present in the ontology
+	    # Resolve the GO identifier to its ontology node.
+	    # Annotations to obsolete or otherwise unrecognized GO
+	    # identifiers are silently ignored, as ontology and
+	    # annotation releases may not be synchronized.
 
-	    if (!$self->__ontologyProvider->nodeFromId($goid)){
+	    my $node = $self->__ontologyProvider->nodeFromId($goid);
 
-		if ($WARNINGS){
+	    next unless $node;
 
-		    print STDERR "\nWarning : $goid, used to annotate $databaseId with an aspect of ".$self->aspect.", does not appear in the provided ontology.\n";
-		    
-		}
-		    
-		# don't record annotations to this goid
+	    # Use the primary GO identifier, ensuring that annotations
+	    # to primary and alternative identifiers are counted
+	    # together.
 
-		next;
+	    my $primaryGoid = $node->goid;
 
-	    }
+	    # Record the primary GO identifier and its ancestors.
 
-	    # record the goid and its ancestors
+	    $goids{$primaryGoid} = undef;
 
-	    $goids{$goid} = undef;
-
-	    foreach my $ancestor ($self->__ontologyProvider->nodeFromId($goid)->ancestors){
+	    foreach my $ancestor ($node->ancestors){
 
 		$goids{$ancestor->goid} = undef;
 
 	    }
 
-	    # record in the self object if it's directly annotated to the aspectId
+	    # Record direct annotation to the aspect node.
 
-	    if ($goid eq $aspectId){
+	    if ($primaryGoid eq $aspectId){
 
 		$self->{$kDirectAnnotationToAspect}{$databaseId} = undef;
 
@@ -2137,8 +2161,8 @@ __END__
 
 =head1 Authors
 
-    Gavin Sherlock; sherlock@genome.stanford.edu
-    Elizabeth Boyle; ell@mit.edu
-    Ihab Awad; ihab@genome.stanford.edu
+    Gavin Sherlock; gsherloc@stanford.edu
+    Elizabeth Boyle
+    Ihab Awad
 
 =cut

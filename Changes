@@ -36,6 +36,11 @@ Revision history for GO-TermFinder group of modules.
     - Correct initialization of the native factorial cache for
       zero-sized populations (GTF-015).
 
+    - Fixed annotation propagation for alternative GO identifiers
+      (GTF-021). Annotations to primary and alternative identifiers
+      are now combined under the primary identifier, preventing
+      incorrect annotation counts and duplicate enrichment results.
+
     TESTING
 
     - Add regression tests for each of the above bug fixes.
@@ -44,6 +49,9 @@ Revision history for GO-TermFinder group of modules.
       using independently calculated reference values for populations
       of up to 100,000 genes.
     - Improve numerical comparisons in existing native-code tests.
+    - Added regression tests for alternative identifier
+      canonicalization, unresolved annotations, background
+      annotation counts, and analytical enrichment probabilities.
 
     BUILD AND DISTRIBUTION
 
@@ -57,6 +65,13 @@ Revision history for GO-TermFinder group of modules.
     - Add GitHub repository and issue tracker information.
     - Synchronize Perl module versions with the distribution version.
     - Update distribution manifest and installation documentation.
+
+    OTHER
+
+    - Annotations to obsolete or unrecognized GO identifiers are
+      now silently ignored rather than generating warnings.
+      Documented this expected behavior when ontology and
+      annotation releases are not synchronized.
 
 0.86 Thu Nov 19 09:25:53 2009
 
