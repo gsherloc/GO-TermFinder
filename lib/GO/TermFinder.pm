@@ -1572,10 +1572,11 @@ sub __correctPvaluesBybonferroni{
 
     my $correctionFactor = scalar(@{$self->{$kPvalues}});
 
-    # no correction needs to be done if there is 0 or 1 hypotheses
-    # that were tested
+    # Populate CORRECTED_PVALUE even when only one hypothesis was
+    # tested, in which case the corrected and uncorrected p-values are
+    # identical.
 
-    if ($correctionFactor > 1){
+    if ($correctionFactor >= 1){
 
 	# simply go through each hypothesis and calculate the corrected
 	# p-value by multiplying the uncorrected p-value by the number of
