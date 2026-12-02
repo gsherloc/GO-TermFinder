@@ -42,9 +42,12 @@ sub runSwigAutogeneration{
 
   print "Autogenerating wrappers from SWIG interface " . $swigInterfaceFile . "\n";
 
-  mkdir $swigPerlDir || die "Cannot create $swigPerlDir directory : $!";
+  unless (-d $swigPerlDir) {
+      mkdir $swigPerlDir
+	  or die "Cannot create $swigPerlDir directory: $!";
+  }
 
-  my $command = "swig -perl -c++ -Icpp -outdir " . $swigPerlDir . " " . $swigInterfaceFile;
+  my $command = "swig -perl -c++ -Inative -outdir " . $swigPerlDir . " " . $swigInterfaceFile;
 
   system($command);
 
@@ -87,7 +90,7 @@ runSwigAutogeneration() unless
 # the contents of the Makefile that is written.
 
 WriteMakefile(
-	      'NAME'		=> 'GO-TermFinder',
+	      'NAME'		=> 'GO::TermFinder',
 	      'VERSION_FROM'	=> 'VERSION', # finds $VERSION
 	      'PREREQ_PM'	=> { Storable     => '1.0.1.12',
 				     GD           => 0, # comment this out if you don't want to use GO::View 
@@ -98,5 +101,5 @@ WriteMakefile(
 	      'NO_META'         => 1,
 	      ($] >= 5.005 ?    ## Add these new keywords supported since 5.005
 	       (ABSTRACT        => 'A collection of modules for working with gene ontologies',
-		AUTHOR          => 'Gavin Sherlock <sherlock@genome.stanford.edu>') : ()),
+		AUTHOR          => 'Gavin Sherlock <gsherloc@stanford.edu>') : ()),
 	      );
