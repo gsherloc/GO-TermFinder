@@ -55,3 +55,4 @@ t/GTF-005-sampling-population.t
 t/GTF-004-fdr-ties.t
 t/GTF-011-restore-variables.t
 t/GTF-012-single-hypothesis-bonferroni.t
+t/GTF-013-standard-name-mapping.t

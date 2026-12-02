@@ -1411,7 +1411,7 @@ Usage:
 
     }	
 
-    return ($self->{$kStandardNameToId}{$standardName});
+    return ($self->{$kStandardNameToId}{$mappedStandardName});
 
 }
 
