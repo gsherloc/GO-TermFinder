@@ -50,3 +50,4 @@ VERSION
 t/GTF-001-compound-NOT.t
 t/GTF-007-obsolete-tag-order.t
 t/GTF-009-interleaved-stanzas.t
+t/GTF-010-ontology-cycles.t

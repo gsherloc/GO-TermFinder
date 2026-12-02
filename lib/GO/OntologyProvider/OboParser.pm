@@ -627,6 +627,10 @@ sub __findAncestors {
 
     foreach my $ancestorGoid (@{$self->{$kParent}{$parentGoid}}) {
 
+        die "Cycle in ontology involving $ancestorGoid\n"
+            if $ancestorGoid eq $childNode->goid ||
+               grep { defined($_) && $_->goid eq $ancestorGoid } @{$pathArrayRef};
+
 	# add the ancestor node to our path to the root which is being
 	# built
 
