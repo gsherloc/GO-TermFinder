@@ -1,0 +1,36 @@
+cat > .gitignore <<'EOF'
+# macOS metadata
+.DS_Store
+
+# Legacy version control
+CVS/
+
+# Perl build products
+Makefile
+Makefile.old
+MYMETA.json
+MYMETA.yml
+blib/
+pm_to_blib
+*.bs
+
+# Compiled native code
+*.o
+*.so
+*.bundle
+*.dylib
+
+# Editor and patch backups
+*~
+*.bak
+*.orig
+*.rej
+*.swp
+
+# Distribution build products
+/GO-TermFinder-*.tar.gz
+/GO-TermFinder-*/
+
+# Test coverage
+cover_db/
+EOF
