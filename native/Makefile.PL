@@ -30,7 +30,7 @@ unless ($found) {
 
 my %makeArgs = (
     'NAME'   => 'GO::TermFinder::Native',
-    'LIBS'   => ['-lm -lstdc++'],
+    'LIBS'   => ['-lm'],
     'CC'     => $CC,
     'LD'     => '$(CC)',
     'OBJECT' => 'Distributions.o Native_wrap.o',
