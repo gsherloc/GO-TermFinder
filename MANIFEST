@@ -52,3 +52,4 @@ t/GTF-007-obsolete-tag-order.t
 t/GTF-009-interleaved-stanzas.t
 t/GTF-010-ontology-cycles.t
 t/GTF-005-sampling-population.t
+t/GTF-004-fdr-ties.t
