@@ -5,7 +5,7 @@ use warnings;
 use diagnostics;
 
 use Test;
-BEGIN { plan tests => 17 };
+BEGIN { plan tests => 19 };
 
 # File       : GO-AnnotatedGene.t
 # Author     : Gavin Sherlock
@@ -103,3 +103,8 @@ eval {
 
 ok($@ =~ /did not provide a value for the 'type' argument/);
 
+
+$annotatedGene = GO::AnnotatedGene->new(databaseId => $databaseId,
+    standardName => $standardName, type => $type, productName => undef, aliases => undef);
+ok($annotatedGene->productName, undef);
+ok(scalar($annotatedGene->aliases), 0);

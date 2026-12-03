@@ -3,7 +3,7 @@
 
 # License information (the MIT license)
 
-# Copyright (c) 2003-2007 Gavin Sherlock; Stanford University
+# Copyright (c) 2003-2007, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files

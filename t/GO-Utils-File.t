@@ -1,6 +1,7 @@
 use strict;
 use warnings;
-use File::Temp qw(tempfile);
+use File::Spec;
+use File::Temp qw(tempfile tempdir);
 use Test::More;
 use GO::Utils::File;
 
@@ -18,5 +19,14 @@ for my $format (['LF', "\n"], ['CRLF', "\r\n"], ['CR', "\r"]) {
         "$name preserves zero and the final unterminated line while skipping blank lines",
     );
 }
+
+my $directory = tempdir(CLEANUP => 1);
+my $missing = File::Spec->catfile($directory, 'missing.txt');
+eval { GO::Utils::File::GenesFromFile($missing) };
+like($@, qr/Cannot open \Q$missing\E/, 'Missing input reports its path');
+
+my ($empty, $empty_path) = tempfile(UNLINK => 1);
+close $empty or die "Cannot close $empty_path: $!";
+is_deeply([GO::Utils::File::GenesFromFile($empty_path)], [], 'An empty file contains no genes');
 
 done_testing();

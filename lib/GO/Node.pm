@@ -7,7 +7,7 @@ package GO::Node;
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -73,7 +73,7 @@ use diagnostics;
 
 use vars qw ($PACKAGE $VERSION);
 
-$VERSION = '0.89';
+$VERSION = '0.90';
 $PACKAGE = "GO::Node";
 
 # CLASS CONSTANTS
@@ -207,6 +207,7 @@ sub addPathToRoot{
     my ($self, @nodes) = @_;
 
     push (@{$self->{$kPaths}}, \@nodes);
+    delete $self->{$kAncestors};
 
 }
 

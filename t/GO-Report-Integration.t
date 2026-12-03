@@ -71,4 +71,60 @@ is(scalar @fields, scalar(split /\t/, $header), 'TSV row matches the column coun
 is_deeply([@fields[4..9]], [2, 4, 5, 20, '12.50%', '0.25'],
     'TSV populates the count, population, and FDR columns');
 
+subtest 'Reporters diagnose missing required arguments' => sub {
+    my %required = (pvalues => [$result], aspect => 'P', numGenes => 4, totalNum => 20);
+    for my $case ([$html, qw(pvalues aspect numGenes totalNum)], [$text, qw(pvalues numGenes totalNum)]) {
+        my ($report, @keys) = @{$case};
+        for my $key (@keys) {
+            my %incomplete = %required;
+            delete $incomplete{$key};
+            eval { $report->print(%incomplete) };
+            my $argument = $key eq 'numGenes' ? qr/numGenes?/ : qr/\Q$key\E/;
+            like($@, qr/must supply a $argument argument/, ref($report) . " requires $key");
+        }
+    }
+};
+
+subtest 'HTML FDR results may omit the expected false positives' => sub {
+    my %partial = %{$result};
+    delete $partial{EXPECTED_FALSE_POSITIVES};
+    my ($count, $output) = render($html, pvalues => [\%partial]);
+    is($count, 1, 'The result with partial FDR fields is displayed');
+    my ($genes) = $output =~ m{<td>12[.]50%</td><td></td><td>([^<]*)</td>}i;
+    ok(defined $genes, 'The expected false-positive cell is blank');
+    is_deeply([sort split /,\s*/, $genes // ''], [qw(GENE1 GENE2)],
+        'Both genes stay in the last column');
+};
+
+subtest 'Reports default to standard output' => sub {
+    for my $case ([$html, qr/Test process \(GO:9000001\)/], [$text, qr/^GOID\tGO:9000001$/m]) {
+        my ($report, $content) = @{$case};
+        my $output = '';
+        open my $stdout, '>', \$output or die "Cannot capture output: $!";
+        {
+            local *STDOUT = $stdout;
+            $report->print(pvalues => [$result], aspect => 'P', numGenes => 4, totalNum => 20);
+        }
+        like($output, $content, ref($report) . ' prints to standard output by default');
+    }
+};
+
+subtest 'Text and TSV handle optional FDR values' => sub {
+    my %partial = (%{$result}, EXPECTED_FALSE_POSITIVES => undef);
+    my %unavailable = (%{$result}, FDR_RATE => undef);
+    my @warnings;
+    my ($partial_text, $tsv);
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        (undef, $partial_text) = render($text, pvalues => [\%partial]);
+        (undef, $tsv) = render($text, table => 1, pvalues => [\%partial, \%unavailable]);
+    }
+    like($partial_text, qr/^FDR_RATE\t12[.]50%$/m, 'A defined FDR is displayed');
+    unlike($partial_text, qr/^EXPECTED_FALSE_POSITIVES\t/m, 'An unavailable count is omitted');
+    my (undef, @rows) = split /\n/, $tsv;
+    my @fdr_fields = map { my @fields = split /\t/, $_, -1; [@fields[8, 9]] } @rows;
+    is_deeply(\@fdr_fields, [['12.50%', ''], ['', '']], 'TSV preserves blank optional cells');
+    is_deeply(\@warnings, [], 'Optional missing values generate no warnings');
+};
+
 done_testing();

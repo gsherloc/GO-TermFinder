@@ -41,6 +41,7 @@ t/gene_association.sgd
 t/gene_association.test
 t/gene_ontology_edit.obo
 t/GO-AnnotatedGene.t
+t/GO-AnnotationLookup.t
 t/GO-AnnotationProvider-AnnotationParser.t
 t/GO-Node.t
 t/GO-OntologyProvider-OboParser.t
@@ -52,6 +53,7 @@ t/GO-TermFinder-Native.t
 t/GO-TermFinder-Obo.t
 t/GO-TermFinderReport.t
 t/GO-Utils-File.t
+t/GO-View-GD.t
 t/GO-View.t
 t/GTF-001-compound-NOT.t
 t/GTF-004-fdr-ties.t

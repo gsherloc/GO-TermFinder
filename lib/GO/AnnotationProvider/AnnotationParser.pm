@@ -6,7 +6,7 @@ package GO::AnnotationProvider::AnnotationParser;
 # Rewritten  : September 25th 2002
 
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -45,8 +45,8 @@ insensitive, with some caveats - see documentation below.
 
     my $geneName = "AAT2";
 
-    print "GO associations for gene: ", join (" ", $annotationParser->goIdsByName(name   => $geneName,
-										  aspect => 'P')), "\n";
+    my $goIds = $annotationParser->goIdsByName(name => $geneName, aspect => 'P');
+    print "GO associations for gene: ", join(" ", @{ $goIds || [] }), "\n";
 
     print "Database ID for gene: ", $annotationParser->databaseIdByName($geneName), "\n";
 
@@ -167,7 +167,7 @@ use GO::AnnotationProvider;
 @ISA = qw (GO::AnnotationProvider);
 
 $PACKAGE = "GO::AnnotationProvider::AnnotationParser";
-$VERSION = '0.89';
+$VERSION = '0.90';
 
 # CLASS Attributes
 #
@@ -1697,7 +1697,7 @@ or:
 	
 	    foreach my $databaseId ($self->databaseIdsForAmbiguousName($name)){
 
-		if (@{$self->goIdsByDatabaseId(databaseId => $name,
+		if (@{$self->goIdsByDatabaseId(databaseId => $databaseId,
 					       aspect     => $aspect)}){
 
 		    $isAnnotated = 1;

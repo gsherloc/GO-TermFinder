@@ -8,7 +8,7 @@ package GO::OntologyProvider::OntologyParser;
 
 # License information (the MIT license)
 
-# Copyright (c) 2003 Gavin Sherlock; Stanford University
+# Copyright (c) 2003, 2026 Gavin Sherlock; Stanford University
 
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation files
@@ -155,7 +155,7 @@ use GO::Node;
 
 use Storable qw (nstore);
 
-$VERSION = '0.89';
+$VERSION = '0.90';
 $PACKAGE = "GO::OntologyProvider::OntologyParser";
 
 ##################################################################

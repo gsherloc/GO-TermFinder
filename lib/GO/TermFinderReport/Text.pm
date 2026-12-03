@@ -48,7 +48,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.89';
+$VERSION = '0.90';
 
 ######################################################################################
 sub new{
@@ -201,26 +201,19 @@ table    : 0 for standard output, 1 for tab delimited table.  Default is 0
 	
 	# deal with FDR
 
-	my ($fdr, $falsePositives);
+        if (defined $pvalue->{FDR_RATE}) {
+            my $fdr = sprintf("%.2f%%", $pvalue->{FDR_RATE} * 100);
+            my $falsePositives;
+            $falsePositives = sprintf("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES})
+                if defined $pvalue->{EXPECTED_FALSE_POSITIVES};
 
-	if (exists ($pvalue->{FDR_RATE})){
-
-	    $fdr = sprintf ("%.2f%%", $pvalue->{FDR_RATE} * 100);
-
-	    $falsePositives = sprintf ("%.2f", $pvalue->{EXPECTED_FALSE_POSITIVES});
-
-	    if(!$table){
-
-		print $fh 
-
-		    "FDR_RATE\t", $fdr, "\n",
-		    "EXPECTED_FALSE_POSITIVES\t", $falsePositives, "\n";
-
-	    }else{
-
-	      print $fh $fdr, "\t", $falsePositives, "\t";
-
-	    }
+            if ($table) {
+                print $fh $fdr, "\t", ($falsePositives // ''), "\t";
+            } else {
+                print $fh "FDR_RATE\t", $fdr, "\n";
+                print $fh "EXPECTED_FALSE_POSITIVES\t", $falsePositives, "\n"
+                    if defined $falsePositives;
+            }
 
 	}else{
 

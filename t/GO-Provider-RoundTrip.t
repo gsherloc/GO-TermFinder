@@ -145,4 +145,72 @@ is_deeply(
 is($descendant->lengthOfShortestPathToRoot, 4, 'The shorter path to the root is preserved');
 is($descendant->lengthOfLongestPathToRoot, 5, 'The longer path to the root is preserved');
 
+subtest 'Provider output paths and printed ontology' => sub {
+    my $copy = File::Spec->catfile($directory, 'ontology-copy.obj');
+    is($reloaded_ontology->serializeToDisk(filename => $copy), $copy,
+        'The ontology can be saved under an explicit filename');
+    is($annotations->serializeToDisk, "$gaf_file.obj",
+        'Annotations default to an object file beside the input');
+    ok(-s $copy && -s "$gaf_file.obj", 'Both output files contain serialized data');
+
+    my $text = '';
+    open my $capture, '>', \$text or die "Cannot open scalar output: $!";
+    {
+        local *STDOUT = $capture;
+        $reloaded_ontology->printOntology;
+    }
+    is($text, <<'TREE', 'The printed ontology follows the tree and uses primary identifiers');
+Gene_Ontology ; GO:0003673
+ biological_process ; GO:0008150
+  test process ; GO:9000001
+TREE
+};
+
+subtest 'Provider serialization cannot write to a missing directory' => sub {
+    my $missing = File::Spec->catfile($directory, 'absent', 'provider.obj');
+    for my $provider ($reloaded_ontology, $reloaded_annotations) {
+        my $returned = eval { $provider->serializeToDisk(filename => $missing); 1 };
+        ok(!$returned, 'Serialization reports failure for ' . ref($provider));
+        like($@, qr/\Q$missing\E/, 'The error identifies the destination');
+        ok(!-e $missing, 'The failed write creates no object file');
+    }
+};
+
+subtest 'Providers diagnose an unsuccessful Storable write' => sub {
+    my $failed = File::Spec->catfile($directory, 'failed.obj');
+    no warnings qw(redefine once);
+    local *GO::OntologyProvider::OboParser::nstore = sub { return undef };
+    local *GO::AnnotationProvider::AnnotationParser::nstore = sub { return undef };
+    for my $provider ($ontology, $annotations) {
+        eval { $provider->serializeToDisk(filename => $failed) };
+        like($@, qr/could not serialize itself to \Q$failed\E/, ref($provider) . ' diagnoses a failed write');
+    }
+    ok(!-e $failed, 'A failed store leaves no output file');
+};
+
+subtest 'Incomplete provider subclasses identify missing methods' => sub {
+    {
+        package TestAnnotationProvider;
+        our @ISA = ('GO::AnnotationProvider');
+
+        package TestOntologyProvider;
+        our @ISA = ('GO::OntologyProvider');
+    }
+    for my $interface (
+        ['TestAnnotationProvider', qw(nameIsAmbiguous databaseIdsForAmbiguousName ambiguousNames
+            goIdsByDatabaseId goIdsByStandardName goIdsByName standardNameByDatabaseId
+            databaseIdByStandardName databaseIdByName standardNameByName nameIsStandardName
+            nameIsDatabaseId nameIsAnnotated databaseName numAnnotatedGenes allDatabaseIds allStandardNames)],
+        ['TestOntologyProvider', qw(allNodes rootNode nodeFromId numNodes)],
+    ) {
+        my ($class, @methods) = @{$interface};
+        my $provider = bless {}, $class;
+        for my $method (@methods) {
+            eval { $provider->$method() };
+            like($@, qr/\Q$class\E has not implemented the required method \Q$method\E\(\)/,
+                "$class diagnoses $method");
+        }
+    }
+};
+
 done_testing();

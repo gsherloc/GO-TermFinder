@@ -56,7 +56,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.89';
+$VERSION = '0.90';
 
 use CGI qw/:all :html3/;
 

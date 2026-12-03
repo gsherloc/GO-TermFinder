@@ -50,9 +50,11 @@ is($distribution->pValueByHypergeometric(4, 5, 3, 10), 0, 'Upper tail beyond suc
 cmp_ok(abs($distribution->pValueByHypergeometric(4, 4, 8, 10) - 1/3), '<', 1e-12,
     'Upper tail at maximum agrees with exact probability after errors');
 my $large_distribution = $class->new(1000);
-my $near_one = $large_distribution->pValueByHypergeometric(1, 100, 500, 1000);
-cmp_ok($near_one, '<=', 1, 'A near-certain upper tail cannot exceed one');
-cmp_ok($near_one, '>', 1 - 1e-10, 'Near-certain upper tail remains close to one');
+for my $sample (80, 100, 128) {
+    my $near_one = $large_distribution->pValueByHypergeometric(1, $sample, 500, 1000);
+    cmp_ok($near_one, '<=', 1, "A near-certain tail for sample $sample cannot exceed one");
+    cmp_ok($near_one, '>', 1 - 1e-10, "The tail for sample $sample remains close to one");
+}
 
 my $annotation = GO::AnnotationProvider::AnnotationParser->new(annotationFile => 't/gene_association.test');
 my $ontology = GO::OntologyProvider::OboParser->new(ontologyFile => 't/gene_ontology_edit.obo', aspect => 'P');
@@ -61,6 +63,8 @@ for my $value (-1, 1.5, 'NaN', 'Inf', 'not numeric', undef, 2147483648) {
     rejects(sub { GO::TermFinder->new(%finder_args, totalNumGenes => $value) },
         qr/totalNumGenes must be a nonnegative integer/, 'Invalid explicit population size');
 }
+rejects(sub { GO::TermFinder->new(%finder_args, totalNumGenes => [100]) },
+    qr/totalNumGenes must be a nonnegative integer/, 'A reference is not a population size');
 my $finder = GO::TermFinder->new(%finder_args, totalNumGenes => '100000');
 is($finder->totalNumGenes, 100000, 'A valid integer string remains accepted');
 

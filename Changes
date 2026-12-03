@@ -1,5 +1,28 @@
 Revision history for GO-TermFinder group of modules.
 
+0.90  (unreleased)
+
+    - Allow the native build to use c++ or clang++ when g++ is absent,
+      and honor an explicit CXX compiler selection.
+    - Render alternative GO annotations under their primary terms in
+      enrichment graphs, preserving gene links without duplicates.
+    - Test Graphviz layout variants and repeated queries that switch
+      correction modes or recover after rejected input.
+    - Fix aspect-specific annotation lookups for aliases shared by
+      multiple database IDs.
+    - Show genes annotated directly to the top term of an enrichment graph.
+    - Leave unavailable FDR values blank in TSV and omit them from text
+      reports instead of displaying zero.
+    - Refresh cached node ancestors after a new path is added.
+    - Render enrichment p-values of zero in the most significant color band.
+    - Apply graph depth limits consistently across branches and count
+      shared descendants only once when choosing which levels to display.
+    - Use a single GO: prefix in ontology-only graph labels.
+    - Apply the configured term label width without changing the graph
+      node limit.
+    - Draw and fill horizontal arrowheads correctly in GD bar images.
+    - Correct the annotation lookup example to print the returned GO IDs.
+
 0.89  2026-12-02
 
     - Reject OBO inputs without a root in the selected aspect.

@@ -6,33 +6,35 @@ use warnings;
 use constant CYGWIN => $^O =~ /cygwin/i ? 1 : 0;
 use constant MSWIN  => $^O =~ /MSWin32|Windows_NT/i ? 1 : 0;
 
-my $CC = 'g++';
+my $configured = $ENV{CXX};
+my $suffix = MSWIN || CYGWIN ? '.exe' : '';
+my @compilers = defined($configured) && length($configured)
+    ? ($configured)
+    : map { $_ . $suffix } ('g++', 'c++', 'clang++');
 
-if (MSWIN || CYGWIN) {
-    $CC .= '.exe';
-}
-
-my $found = 0;
-
-foreach my $directory (File::Spec->path()) {
-    my $candidate = File::Spec->catfile($directory, $CC);
-
-    if (-f $candidate && -x $candidate) {
-        $found = 1;
+my $compiler;
+for my $candidate (@compilers) {
+    my ($volume, $directory) = File::Spec->splitpath($candidate);
+    my @paths = length($volume) || length($directory)
+        ? ($candidate)
+        : map { File::Spec->catfile($_, $candidate) } File::Spec->path();
+    if (grep { -f $_ && -x _ } @paths) {
+        $compiler = $candidate;
         last;
     }
 }
 
-unless ($found) {
-    die "Unable to locate $CC in PATH.\n"
-      . "Please install a C++ compiler and try again.\n";
+unless (defined $compiler) {
+    my $searched = join(', ', @compilers);
+    die "GO-TermFinder requires a C++ compiler. Could not find: $searched.\n"
+      . "Install a C++ compiler, add it to PATH, or set CXX to its executable.\n";
 }
 
 my %makeArgs = (
     'NAME'   => 'GO::TermFinder::Native',
     'LIBS'   => ['-lm'],
-    'CC'     => $CC,
-    'LD'     => $CC,
+    'CC'     => $compiler,
+    'LD'     => $compiler,
     'OBJECT' => 'Distributions.o Native_wrap.o',
 );
 

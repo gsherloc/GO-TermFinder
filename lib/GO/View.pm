@@ -159,7 +159,7 @@ Shuai Weng, shuai@genome.stanford.edu
 
 =head1 COPYRIGHT
 
-Copyright (c) 2003 Stanford University. All Rights Reserved.
+Copyright (c) 2003, 2026 Stanford University. All Rights Reserved.
 This module is free software; you can redistribute it and/or 
 modify it under the same terms as Perl itself.
 
@@ -180,7 +180,7 @@ use GO::View::GD;
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = 'GO::View';
-$VERSION = '0.89';
+$VERSION = '0.90';
 
 my $kReplacementText = "<REPLACE_THIS>";
 
@@ -718,10 +718,8 @@ sub _createGraph {
 						       \%foundNode, 
 						       \%foundEdge); 
 
-	    # we can skip to the next goid if no new nodes were added
-	    # to the graph
-
-	    next if (!$found);
+	    # The top node is already on the graph, but it can have direct annotations.
+	    next unless $found || $goid eq $topAncestorNode->goid;
 
 	    $i++;
 
@@ -810,8 +808,6 @@ sub _addChildOfTheNodeToGraph {
 
     if (!$generation) { $generation = 1; }
     
-    my @childNodes = $node->childNodes;
-
     foreach my $childNode ($node->childNodes) {
 
 	my $parentGoid = $node->goid;
@@ -846,7 +842,7 @@ sub _addChildOfTheNodeToGraph {
 	    $self->_addChildOfTheNodeToGraph($childNode, 
 					     $foundNodeHashRef, 
 					     $foundEdgeHashRef,
-					     $generation++);
+					     $generation + 1);
 	}
 
     }
@@ -1918,29 +1914,15 @@ sub _addNode {
 	    
 	}
 	
-	# reformat the goid
-	
-	my $stdGoid;
-	
-	if (!$self->{PVALUE_HASH_REF_FOR_GOID}) {
-	    
-	    $stdGoid = $self->_formatGoid($goid);
-	    
-	}else {
-	    
-	    $stdGoid = $goid;
-	    
-	}
-	
 	# append the goid to the processed label
 	
 	if ($label) {
 	    
-	    $label = $self->_processLabel($label)."\n".$stdGoid;
+	    $label = $self->_processLabel($label)."\n".$goid;
 	    
 	}else { 
 	    
-	    $label = $stdGoid;
+	    $label = $goid;
 	    
 	}
 
@@ -2006,7 +1988,7 @@ sub _descendantCount {
     
     foreach my $generation (1..$generationDown) {
 
-	$nodeNum += $descendantCount4generation{$generation};
+	$nodeNum += $descendantCount4generation{$generation} // 0;
 	
     }
 
@@ -2038,35 +2020,15 @@ sub _setGeneration {
 
     $self->_descendantCount4generation($node, \%descendantCount4generation); 
     
-    my $nodeNum = 0; 
-    my $preNodeNum = 0;
-    
+    my $nodeNum = 0;
+
     foreach my $generation (sort {$a<=>$b} (keys %descendantCount4generation)) {
+        $nodeNum += $descendantCount4generation{$generation};
+        last if $nodeNum > $self->{MAX_NODE};
 
-	$nodeNum += $descendantCount4generation{$generation};
-
-	if ($nodeNum == $self->{MAX_NODE}) { 
-
-	    $self->{GENERATION} = $generation;
-
-	    $self->{NODE_NUM} = $nodeNum;
-
-	    last;
-
-	}
-
-	if ($nodeNum > $self->{MAX_NODE}) {
-
-	    $self->{GENERATION} = $generation-1;
-
-	    $self->{NODE_NUM} = $preNodeNum;
-
-	    last;
-
-	}
-	
-        $preNodeNum = $nodeNum;
-
+        $self->{GENERATION} = $generation;
+        $self->{NODE_NUM} = $nodeNum;
+        last if $nodeNum == $self->{MAX_NODE};
     }
 
     if (!$self->{GENERATION} || $self->{GENERATION} < 1) { 
@@ -2093,8 +2055,7 @@ sub _descendantCount4generation {
 # Usage   : $self->_descendantCount4generation($node, 
 #                                              $nodeCountHashRef,
 #                                              $generation);
-#           automatically called by _descendantCount(),
-#                                   _setGeneration(), and itself.
+#           automatically called by _descendantCount() and _setGeneration().
 # Function: Gets the descebdant count for each generation.
 # Returns : void
 #           
@@ -2102,20 +2063,22 @@ sub _descendantCount4generation {
 #
 #########################################################################
 
-    my ($self, $node, $nodeCountHashRef, $generation) = @_;
-    
-    if (!$generation) { $generation = 1; }
-    
-    my @childNodes = $node->childNodes;
+    my ($self, $node, $nodeCountHashRef) = @_;
 
-    $nodeCountHashRef->{$generation} += scalar(@childNodes);
+    # Count each descendant at its shortest distance from the starting node.
+    my %seen = ($node->goid => 1);
+    my @level = ($node);
+    my $generation = 0;
 
-    foreach my $childNode ($node->childNodes) {
+    while (@level) {
+        my @next;
+        foreach my $parent (@level) {
+            push @next, grep { !$seen{$_->goid}++ } $parent->childNodes;
+        }
 
-	$self->_descendantCount4generation($childNode, 
-					   $nodeCountHashRef, 
-					   $generation++);
-
+        last unless @next;
+        $nodeCountHashRef->{++$generation} = scalar @next;
+        @level = @next;
     }
 
 }
@@ -2309,11 +2272,11 @@ sub _initPvaluesGeneNamesDescendantGoids {
 	
 	    # now go through each goid that the gene was annotated to
 
-	    foreach my $goid (@{$goidArrayRef}) {
+	    foreach my $annotationGoid (@{$goidArrayRef}) {
 
 		# get a GO::Node object for it
 
-		my $node = $self->_ontologyProvider->nodeFromId($goid);
+		my $node = $self->_ontologyProvider->nodeFromId($annotationGoid);
 
 		# the following check is probably superfluous, but
 		# there may be cases where a node in the annotation
@@ -2321,6 +2284,7 @@ sub _initPvaluesGeneNamesDescendantGoids {
 		# ignore them
 
 		next if (!$node);
+		my $goid = $node->goid;
 
 		# We only want to keep information about genes
 		# directly annotated to this node if it is a
@@ -2402,7 +2366,7 @@ sub _initVariablesFromConfigFile {
 
 	$value =~ s/^ *(.+) *$/$1/;
 	
-	if ($name =~ /^maxNode/i) {
+	if ($name =~ /^maxNode\b/i) {
 
 	    $self->{MAX_NODE} = $value;
 
@@ -2473,7 +2437,7 @@ sub _getBoxColor {
     my ($self, $gd, $goid) = @_;
     
     if ($self->{PVALUE_HASH_REF_FOR_GOID} && 
-	$self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
+	defined $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
 
 	return $self->_color4pvalue($gd, 
 				    $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid});
@@ -2537,7 +2501,7 @@ sub _colorForNode{
     my ($self, $goid) = @_;
     
     if ($self->{PVALUE_HASH_REF_FOR_GOID} && 
-	$self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
+	defined $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid}) {
 
 	my $pvalue = $self->{PVALUE_HASH_REF_FOR_GOID}->{$goid};
 
@@ -2655,7 +2619,7 @@ sub _formatGoid {
 #
 # Title   : _formatGoid
 # Usage   : my $goid = $self->_formatGoid($goid); 
-#           automatically called by _init() and _addNode().
+#           automatically called by _init().
 # Function: Reformats the goid (plain number) to STD GOID format 
 #           (GO:0000388)
 # Returns : std GOID

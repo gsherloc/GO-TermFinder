@@ -53,7 +53,7 @@ my ($gafFH, $gafFile) = tempfile(
 );
 
 my @genes = (
-    ['DBID1', 'ACT1', 'ACTIN|SHARED'],
+    ['DBID1', 'ACT1', 'ACTIN|SHARED|CDC8'],
     ['DBID2', 'TUB1', 'TUBULIN|SHARED'],
     ['DBID3', 'CDC8', 'ALIAS3']
 );
@@ -211,5 +211,24 @@ checkResolution(
     [qw(ACT1 SHARED ACT1)],
     { DBID1 => 'ACT1' }
 );
+
+
+subtest 'Warning mode distinguishes a standard name from an alias' => sub {
+    local $GO::TermFinder::WARNINGS = 1;
+    my $diagnostics = '';
+    open my $stdout, '>', \$diagnostics or die "Cannot capture diagnostics: $!";
+    my @found;
+    {
+        local *STDOUT = $stdout;
+        @found = $termFinder->findTerms(genes => [qw(SHARED CDC8 TUB1)], correction => 'none');
+    }
+    is_deeply($found[0]{ANNOTATED_GENES}, { DBID2 => 'TUB1', DBID3 => 'CDC8' },
+        'The standard name takes precedence and the unresolved alias is discarded');
+    is($found[0]{PVALUE}, 1, 'A term annotating the entire background has a p-value of one');
+    like($diagnostics, qr/SHARED is an ambiguous name.*ambiguous alias, it will not be used/s,
+        'The unresolved alias warning describes why it is omitted');
+    like($diagnostics, qr/CDC8 is an ambiguous name.*used as a standard name/s,
+        'The standard name warning describes how it was resolved');
+};
 
 done_testing();
