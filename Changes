@@ -1,6 +1,6 @@
 Revision history for GO-TermFinder group of modules.
 
-0.90  (unreleased)
+0.90  2026-12-03
 
     - Allow the native build to use c++ or clang++ when g++ is absent,
       and honor an explicit CXX compiler selection.
