@@ -1074,14 +1074,17 @@ sub _createAndShowImage {
 
     }else {
 
-	# otherwise, we simply create a png image and we're done
-
-	# this seems to be undocumented - I'm not sure under what
-	# circumstances we can't actually get the height and width
-
+	# Without a bounding box, let Graphviz render the selected image format.
 	my $imageFile = $self->{IMAGE_FILE};
-	my $renderer = $imageFile =~ /\.gif$/i ? 'as_gif' : 'as_png';
-	$self->graph->$renderer($imageFile);
+	my $format = $imageFile =~ /\.gif$/i ? 'gif' : 'png';
+	my $renderer = "as_$format";
+	my $image = $self->graph->$renderer;
+	die "Graphviz produced no \U$format\E output for $imageFile\n"
+	    unless defined $image && length $image;
+
+	open my $fh, '>:raw', $imageFile or die "Cannot create $imageFile: $!";
+	print {$fh} $image or die "Cannot write $imageFile: $!";
+	close $fh or die "Cannot close $imageFile: $!";
 
 	return $imageFile;
 

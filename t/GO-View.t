@@ -101,20 +101,26 @@ my $zero_cutoff = GO::View->new(
 );
 ok(!$zero_cutoff->graph, 'A positive p-value does not pass a zero view cutoff');
 
-{
-    no warnings qw(redefine once);
-    local *GraphViz::as_text = sub { return "digraph test {}\n" };
-    unlink $image_only->imageFile or die "Cannot remove test output: $!";
-    is($image_only->createImage, $image_only->imageFile, 'Fallback honors the requested path');
-    ok(-s $image_only->imageFile, 'Fallback wrote the requested image');
-}
-
 my %view_args = (
     -ontologyProvider => $ontology,
     -configFile => File::Spec->catfile('examples', 'GoView.conf'),
     -imageDir => $directory,
     -nodeUrl => 'https://example.invalid/<REPLACE_THIS>',
 );
+
+{
+    no warnings qw(redefine once);
+    my $can = GD::Image->can('can');
+    local *GD::Image::can = sub {
+        my ($invocant, $method) = @_;
+        return sub { die 'The Graphviz fallback should encode the PNG' } if $method eq 'png';
+        return $can->($invocant, $method);
+    };
+    local *GraphViz::as_text = sub { return "digraph test {}\n" };
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150', -imageName => 'png-fallback');
+    is($view->createImage, $view->imageFile, 'Fallback honors the requested path');
+    ok(-s $view->imageFile, 'Fallback wrote the requested image');
+}
 
 subtest 'Constructor validation and automatic image naming' => sub {
     for my $key (qw(-ontologyProvider -configFile -imageDir)) {
@@ -193,7 +199,15 @@ subtest 'GIF rendering when GD has no PNG support' => sub {
         like($view->imageFile, qr/\.gif\z/, 'The renderer chooses a GIF filename');
         if ($fallback) {
             local *GraphViz::as_text = sub { "digraph test {}\n" };
-            is($view->createImage, $view->imageFile, 'Graphviz fallback returns the GIF path');
+            my $fixture = GD::Image->new(1, 1);
+            $fixture->colorAllocate(255, 255, 255);
+            my $gif = $fixture->gif;
+            my $calls = 0;
+            {
+                local *GraphViz::as_gif = sub { ++$calls; return $gif };
+                is($view->createImage, $view->imageFile, 'Graphviz fallback returns the GIF path');
+                is($calls, 1, 'The fallback requests GIF output from Graphviz');
+            }
         } else {
             $view->showGraph;
             like($view->imageMap // '', qr/gif-0\.gif/, 'The image map names the rendered GIF');
@@ -204,6 +218,18 @@ subtest 'GIF rendering when GD has no PNG support' => sub {
         like($header, qr/\AGIF8[79]a\z/, "The selected renderer writes a GIF header (fallback=$fallback)");
         ok(GD::Image->new($view->imageFile), 'GD can decode the rendered GIF');
     }
+};
+
+subtest 'Graphviz fallback reports missing renderer output' => sub {
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150',
+        -imageName => 'missing-renderer-output');
+    no warnings qw(redefine once);
+    local *GraphViz::as_text = sub { "digraph test {}\n" };
+    local *GraphViz::as_png = sub { '' };
+    local *GraphViz::as_gif = sub { '' };
+    eval { $view->createImage };
+    like($@, qr/Graphviz produced no (?:GIF|PNG) output/, 'Missing output raises a rendering error');
+    ok(!-e $view->imageFile, 'The failed render creates no image file');
 };
 
 subtest 'Rendering without link URLs produces an image without a map' => sub {

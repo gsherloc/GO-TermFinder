@@ -1,5 +1,11 @@
 Revision history for GO-TermFinder group of modules.
 
+Unreleased
+
+    - Make GIF fallback tests independent of optional Graphviz GIF output.
+    - Report a Graphviz rendering error when the fallback produces no
+      image data.
+
 0.91  2026-12-04
 
     - Require Perl 5.36 or later. Use stable signatures in private
