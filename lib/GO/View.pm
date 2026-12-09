@@ -668,72 +668,10 @@ sub _createGraph {
 
     $foundNode{$goid}++;
 
-    # draw go_path for ancestor goid ($self->{GOID}) to each
-    # descendant goid in @{$self->{DESCENDANT_GOID_ARRAY_REF}}.  The
-    # DESCENDANT_GOID_ARRAY_REF is only created if we were dealing
-    # with output from GO::TermFinder
-
     if ($self->{DESCENDANT_GOID_ARRAY_REF}) {
-	
-	# get the top node
-
-	my $topAncestorNode = $self->_ontologyProvider->nodeFromId($self->_goid);
-
-	# and record its term
-
-	$self->{TERM_HASH_REF_FOR_GOID}{$self->_goid} = $topAncestorNode->term;
-
-	my $i;
-
-	# now go through every GO Node to which our list of genes is
-	# directly annotated that contibuted to the gene count of a
-	# node that passed the cutoff
-
-	foreach my $goid (@{$self->{DESCENDANT_GOID_ARRAY_REF}}) {
-
-	    my $childNode = $self->_ontologyProvider->nodeFromId($goid);
-
-	    # get the list of paths that link from this node up to the
-	    # top - the first node in each path is the root, and the
-	    # final node is the immediate parent of $childNode
-
-	    my @path = $childNode->pathsToAncestor($topAncestorNode);
-
-	    # now add that path to the graph
-
-	    my $found = $self->_addAncestorPathToGraph($childNode, 
-						       \@path, 
-						       \%foundNode, 
-						       \%foundEdge); 
-
-	    # The top node is already on the graph, but it can have direct annotations.
-	    next unless $found || $goid eq $topAncestorNode->goid;
-
-	    $i++;
-
-	    # now add the genes that are annotated to this node
-
-	    if ($self->{GENE_NAME_HASH_REF_FOR_GOID} &&
-		$self->{GENE_NAME_HASH_REF_FOR_GOID}->{$goid}) {
-
-		my $loci = $self->{GENE_NAME_HASH_REF_FOR_GOID}->{$goid};
-
-		$loci =~ s/:/ /g;
-
-		$self->_addNode($loci,
-				fillcolor => 'grey65',
-				color     => 'grey65',
-				fontcolor => 'blue');
-
-		$self->_addEdge($goid, $loci);
-
-	    }
-
-	}
-
-	return;
-
-    } 
+        $self->_addEnrichmentPaths(\%foundNode, \%foundEdge);
+        return;
+    }
 
     # Ancestor views show the connecting paths to the selected term.
     if ($self->{TREE_TYPE} =~ /up/i) {
@@ -761,6 +699,33 @@ sub _createGraph {
 				     \%foundNode,
 				     \%foundEdge);
 
+}
+
+# Connect directly annotated terms that contribute to significant results
+# to the selected starting term, and attach their gene labels.
+sub _addEnrichmentPaths {
+    my ($self, $foundNodes, $foundEdges) = @_;
+    my $topGoid = $self->_goid;
+    my $ontology = $self->_ontologyProvider;
+    my $topNode = $ontology->nodeFromId($topGoid);
+    $self->{TERM_HASH_REF_FOR_GOID}{$topGoid} = $topNode->term;
+
+    for my $goid (@{$self->{DESCENDANT_GOID_ARRAY_REF}}) {
+        my $node = $ontology->nodeFromId($goid);
+        my @paths = $node->pathsToAncestor($topNode);
+        my $found = $self->_addAncestorPathToGraph($node, \@paths, $foundNodes, $foundEdges);
+
+        # The starting term is already in the graph and can have direct annotations.
+        next unless $found || $goid eq $topNode->goid;
+        next unless $self->{GENE_NAME_HASH_REF_FOR_GOID};
+
+        my $loci = $self->{GENE_NAME_HASH_REF_FOR_GOID}{$goid};
+        next unless $loci;
+        $loci =~ s/:/ /g;
+
+        $self->_addNode($loci, fillcolor => 'grey65', color => 'grey65', fontcolor => 'blue');
+        $self->_addEdge($goid, $loci);
+    }
 }
 
 ################################################################
@@ -1920,73 +1885,32 @@ sub _setGeneration {
 #########################################################################
 
     my ($self, $goid) = @_;
- 
     my $node = $self->_ontologyProvider->nodeFromId($goid);
-
-    my %descendantCount4generation;
-
-    $self->_descendantCount4generation($node, \%descendantCount4generation); 
-    
-    my $nodeNum = 0;
-
-    foreach my $generation (sort {$a<=>$b} (keys %descendantCount4generation)) {
-        $nodeNum += $descendantCount4generation{$generation};
-        last if $nodeNum > $self->{MAX_NODE};
-
-        $self->{GENERATION} = $generation;
-        last if $nodeNum == $self->{MAX_NODE};
-    }
-
-    if (!$self->{GENERATION} || $self->{GENERATION} < 1) { 
-
-	$self->{GENERATION} = 1;
-
-	if (!$node->childNodes) {
-
-	    $self->{TREE_TYPE} = 'up';
- 
-	}
-
-    }
-
-}
-
-########################################################################
-sub _descendantCount4generation {
-########################################################################
-#
-# =head2 _descendantCount4generation
-#
-# Title   : _descendantCount4generation
-# Usage   : $self->_descendantCount4generation($node, 
-#                                              $nodeCountHashRef,
-#                                              $generation);
-#           automatically called by _setGeneration().
-# Function: Gets the descebdant count for each generation.
-# Returns : void
-#           
-# =cut
-#
-#########################################################################
-
-    my ($self, $node, $nodeCountHashRef) = @_;
 
     # Count each descendant at its shortest distance from the starting node.
     my %seen = ($node->goid => 1);
     my @level = ($node);
     my $generation = 0;
+    my $descendantCount = 0;
 
     while (@level) {
         my @next;
         foreach my $parent (@level) {
             push @next, grep { !$seen{$_->goid}++ } $parent->childNodes;
         }
-
         last unless @next;
-        $nodeCountHashRef->{++$generation} = scalar @next;
+
+        $descendantCount += scalar @next;
+        last if $descendantCount > $self->{MAX_NODE};
+
+        $generation++;
+        last if $descendantCount == $self->{MAX_NODE};
         @level = @next;
     }
 
+    # Display the first generation even when it exceeds the limit.
+    $self->{GENERATION} = $generation || 1;
+    $self->{TREE_TYPE} = 'up' unless $descendantCount;
 }
 
 ################################################################
