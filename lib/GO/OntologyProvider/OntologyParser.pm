@@ -155,7 +155,7 @@ use GO::Node;
 
 use Storable qw (nstore);
 
-$VERSION = '0.91';
+$VERSION = '0.92';
 $PACKAGE = "GO::OntologyProvider::OntologyParser";
 
 ##################################################################

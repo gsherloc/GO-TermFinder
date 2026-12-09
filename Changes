@@ -1,6 +1,6 @@
 Revision history for GO-TermFinder group of modules.
 
-Unreleased
+0.92  2026-12-08
 
     - Make GIF fallback tests independent of optional Graphviz GIF output.
     - Report a Graphviz rendering error when the fallback produces no
