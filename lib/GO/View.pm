@@ -992,11 +992,13 @@ sub _createAndShowImage {
 
 	$file =~ s/\.\w+$/\.ps/;
 
-	my $fh = IO::File->new($file, q{>} )|| die "Cannot create $file : $!";
+        my $postscript = $self->graph->as_ps;
+        die "Graphviz produced no PostScript output for $file\n"
+            unless defined $postscript && length $postscript;
 
-	print $fh $self->graph->as_ps;
-
-	$fh->close;
+        open my $fh, '>:raw', $file or die "Cannot create $file: $!";
+        print {$fh} $postscript or die "Cannot write $file: $!";
+        close $fh or die "Cannot close $file: $!";
 
     }
 
@@ -1042,8 +1044,10 @@ sub _createAndShowImage {
     # add the keys, which are either keys for the p-value colors, or a
     # general description about GO terms and their annotations
 
+    my $topKeyHeight = $self->{MIN_MAP_HEIGHT_FOR_TOP_KEY}
+        // $self->{MIN_MAP_WIDTH_FOR_ONE_LINE_KEY};
     if (exists $self->{PVALUE_HASH_REF_FOR_GOID} && 
-	$height > $self->{MIN_MAP_WIDTH_FOR_ONE_LINE_KEY}) {
+	$height > $topKeyHeight) {
 
 	### draw keys on the top of the map
 	if ($width < $self->{MIN_MAP_WIDTH_FOR_ONE_LINE_KEY}) {
@@ -2215,11 +2219,11 @@ sub _initVariablesFromConfigFile {
     
 	}elsif ($name =~ /^binDir/i) {
 
-	    $ENV{PATH} .= ":".$value;
+	    $ENV{PATH} .= ":".$value if defined $value && $value =~ /\S/;
 
 	}elsif ($name =~ /^libDir/i) {
 
-	    $ENV{LD_LIBRARY_PATH} .= ":".$value;
+	    $ENV{LD_LIBRARY_PATH} .= ":".$value if defined $value && $value =~ /\S/;
 
 	}elsif ($name =~ /^makePs/i){
 

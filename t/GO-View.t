@@ -126,6 +126,16 @@ my %view_args = (
     is($header, "\x89PNG\r\n\x1a\n", 'The fallback writes a PNG signature');
 }
 
+subtest 'Blank Graphviz directory settings leave the environment alone' => sub {
+    local $ENV{PATH} = $ENV{PATH};
+    local $ENV{LD_LIBRARY_PATH};
+    delete $ENV{LD_LIBRARY_PATH};
+    my $path = $ENV{PATH};
+    GO::View->new(%view_args, -goid => 'GO:0008150');
+    is($ENV{PATH}, $path, 'Blank binDir leaves PATH alone');
+    ok(!exists $ENV{LD_LIBRARY_PATH}, 'Blank libDir leaves LD_LIBRARY_PATH unset');
+};
+
 subtest 'Constructor validation and automatic image naming' => sub {
     for my $key (qw(-ontologyProvider -configFile -imageDir)) {
         my %incomplete = %view_args;
@@ -398,6 +408,17 @@ subtest 'Ancestor tree with PostScript output' => sub {
         fail('PostScript output was written');
     }
     ok(-s $ancestor_view->imageFile, 'PostScript mode also creates the raster image');
+
+    my $failed_view = GO::View->new(%view_args, -configFile => $config, -goid => 'GO:9000002',
+        -treeType => 'up', -imageName => 'missing-postscript');
+    {
+        no warnings qw(redefine once);
+        local *GraphViz::as_ps = sub { '' };
+        eval { $failed_view->showGraph };
+        like($@, qr/Graphviz produced no PostScript output/, 'Missing PostScript output raises an error');
+    }
+    ok(!-e File::Spec->catfile($directory, 'missing-postscript.ps'),
+        'A failed PostScript render creates no empty file');
 };
 
 sub check_enrichment_image {
@@ -509,7 +530,7 @@ subtest 'Enrichment color bands and filtered annotations' => sub {
 
 subtest 'Enrichment legend placement follows image size' => sub {
     for my $case (['narrow-tall', 500, 1000, [0, 1]], ['wide-tall', 900, 1000, [1, 0]],
-        ['wide-short', 900, 200, [0, 0]]) {
+        ['wide-short', 900, 200, [0, 0]], ['narrow-above-height-cutoff', 500, 762.5, [0, 1]]) {
         my ($name, $width, $height, $expected_rows) = @{$case};
         my $legend = GO::View->new(%view_args, -goid => 'GO:0008150',
             -annotationProvider => bless({}, 'UnusedAnnotationProvider'), -aspect => 'P',
@@ -542,7 +563,7 @@ DOT
         is_deeply(\@rows, $expected_rows, "$name places the fourth legend swatch in the expected row");
         my @root_links = ($legend->imageMap // '') =~
             m{coords='\d+,(\d+),\d+,\d+' href='https://example[.]invalid/GO:0008150'}ig;
-        my $expected_y = int(($height - 100) * 0.8 + 17 + ($name eq 'narrow-tall' ? 15 : 0));
+        my $expected_y = int(($height - 100) * 0.8 + 17 + ($name =~ /^narrow/ ? 15 : 0));
         is($root_links[-1], $expected_y, "$name positions the root box below the legend");
 
     }
