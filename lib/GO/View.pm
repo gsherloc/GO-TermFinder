@@ -505,17 +505,8 @@ sub _init {
 
     }
 
-    my $suffix;
-
-    if (GD::Image->can('png')){
-
-	$suffix = 'png';
-
-    }else{
-
-	$suffix = 'gif';
-
-    }
+    my $format = GD::Image->can('png') ? 'png' : 'gif';
+    $self->{IMAGE_FORMAT} = $format;
 
     my $imageName;
 
@@ -530,7 +521,7 @@ sub _init {
 	# now keep incrementing $id, until the name
 	# doesn't clash with an existing file
 
-	while (-e $self->{IMAGE_DIR}."GOview.$id.$suffix"){
+	while (-e $self->{IMAGE_DIR}."GOview.$id.$format"){
 
 	    $id++;
      
@@ -540,7 +531,7 @@ sub _init {
 
     }
 
-    $imageName .= ".$suffix";
+    $imageName .= ".$format";
 
     $self->{IMAGE_FILE} = $self->{IMAGE_DIR}.$imageName;
 
@@ -1053,30 +1044,18 @@ sub _createAndShowImage {
 
     }
 
-    # hence we can determine the size of the image, the positions and sizes
-    # of every box, and how to draw the edges between the boxes 
+    local $self->{MOVE_Y} = 0;
 
-    my $graphText = $self->graph->as_text;
+    my $format = $self->{IMAGE_FORMAT};
+    my $layout = _parseGraphvizLayout($self->graph->as_text);
 
-    # the following line *may* fix reported problems when running on
-    # Windows, that I think are a result of dot.exe using CRLF line
-    # endings.
-
-    $graphText =~ s/\015?\012/\n/g;
-
-    # if we can get the height and width, we'll get them
-
-    if ($graphText =~ /^\s*graph\s*\[\s*bb="0,0,(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)"/m) {
-       
-	$width  = $1 * $self->{WIDTH_DISPLAY_RATIO};
-
-	$height = $2 * $self->{HEIGHT_DISPLAY_RATIO};
-
-    }else {
+    if ($layout) {
+        $width  = $layout->{width} * $self->{WIDTH_DISPLAY_RATIO};
+        $height = $layout->{height} * $self->{HEIGHT_DISPLAY_RATIO};
+    } else {
 
 	# Without a bounding box, let Graphviz render the selected image format.
 	my $imageFile = $self->{IMAGE_FILE};
-	my $format = $imageFile =~ /\.gif$/i ? 'gif' : 'png';
 	my $renderer = "as_$format";
 	my $image = $self->graph->$renderer;
 	die "Graphviz produced no \U$format\E output for $imageFile\n"
@@ -1086,52 +1065,14 @@ sub _createAndShowImage {
 	print {$fh} $image or die "Cannot write $imageFile: $!";
 	close $fh or die "Cannot close $imageFile: $!";
 
+	delete $self->{IMAGE_MAP};
+
 	return $imageFile;
 
     }
 
-    # add borders sizes to the height and width
-
     my $border = 25;
-    
-    my $mapWidth  = $width  + 2 * $border;
-
-    my $mapHeight = $height + 2 * $border;
-
-    my $keyY;
-
-    # now modify the height and width according to unclear rules....
-
-    if ($self->{PVALUE_HASH_REF_FOR_GOID} || !$self->{GENE_NAME_HASH_REF_FOR_GOID}) {
-
-	$keyY = $mapHeight;
-
-	# make the width to be at least the minimum acceptable width
-
-	if ($mapWidth < $self->{MIN_MAP_WIDTH}) { 
-
-	    $mapWidth = $self->{MIN_MAP_WIDTH}; 
-
-	}
-
-	# modify the height 
-
-	if (!$self->{GENE_NAME_HASH_REF_FOR_GOID}) {
-
-	    # if there are no genes annotated to nodes, use some
-	    # complex, opaque and unclear rule to change the height
-
-	    $mapHeight += int((length($self->{MAP_NOTE})*6/($mapWidth-100))*15) + 65;
-
-	}else {
-
-	    # otherwise just add 50, the 'magic number'...
-
-	    $mapHeight += 50;
-
-	}
-
-    }
+    my ($mapWidth, $mapHeight, $keyY) = $self->_canvasDimensions($width, $height, $border);
 
     # now create a GD image of the appropriate height and width
 
@@ -1141,25 +1082,6 @@ sub _createAndShowImage {
     # add a border, with a label and a date
 
     $self->_drawFrame($gd, $mapWidth, $mapHeight);
-
-    my (@nodeLine, @edgeLine);
-
-    $graphText =~ s/\\\n//g;
-    my $quoted = qr/"(?:\\.|[^"\\])*"/;
-    while ($graphText =~ /^[ \t]*node\d+\s*(->\s*node\d+\s*)?\[((?:$quoted|[^"\]])*)\]\s*;/gim) {
-	my ($edge, $attributes) = ($1, $2);
-	my %attributes;
-	while ($attributes =~ /(\w+)\s*=\s*($quoted|[^,\s]+)/g) {
-	    my ($name, $value) = ($1, $2);
-	    $value =~ s/^"(.*)"$/$1/s;
-	    $attributes{$name} = $value;
-	}
-	if ($edge) {
-	    push @edgeLine, $attributes{pos} if defined $attributes{pos};
-	} elsif (defined $attributes{label}) {
-	    push @nodeLine, \%attributes;
-	}
-    }
 
     # add the keys, which are either keys for the p-value colors, or a
     # general description about GO terms and their annotations
@@ -1178,18 +1100,13 @@ sub _createAndShowImage {
 
     }
 
-    if ($self->{PVALUE_HASH_REF_FOR_GOID} || 
-	!$self->{GENE_NAME_HASH_REF_FOR_GOID}) {
-
-	$self->_drawKeys($gd, $mapWidth, $keyY);
-
-    }
+    $self->_drawKeys($gd, $mapWidth, $keyY) if defined $keyY;
 
     # now draw the actual edges and nodes
 
     # do the edges first
     
-    foreach my $line (@edgeLine) {
+    foreach my $line (@{$layout->{edges}}) {
 
 	$self->_drawEdge($gd, $height, $border, $line);
 
@@ -1197,7 +1114,7 @@ sub _createAndShowImage {
 
     # and now the nodes
 
-    foreach my $line (@nodeLine) {
+    foreach my $line (@{$layout->{nodes}}) {
 
 	$self->_drawNode($gd, $height, $border, $line);
 
@@ -1212,39 +1129,80 @@ sub _createAndShowImage {
 
     binmode $fh;
 
-    if ($gd->im->can('png')) {
-
-	print $fh $gd->im->png;
-
-    }else {
-
-	print $fh $gd->im->gif;
-
-    }
+    print $fh $gd->im->$format;
 
     $fh->close;
 
-    if ($self->{CREATE_IMAGE_ONLY}) {
-	
-	return $imageFile;
+    delete $self->{IMAGE_MAP};
+    return $imageFile if $self->{CREATE_IMAGE_ONLY};
 
-    }else{
-
-	my $map = $gd->imageMap;
-
-	if (defined ($map)){
-
-	    $self->{IMAGE_MAP} = 
-		
-		"<MAP NAME='goPathImage'>\n".
-		$gd->imageMap.
-		"</MAP>".
-		"<center><img src='$imageUrl' usemap='#goPathImage'></center><p>\n";
-
-	}
-
+    my $map = $gd->imageMap;
+    if (defined $map) {
+        $self->{IMAGE_MAP} =
+            "<MAP NAME='goPathImage'>\n".
+            $map.
+            "</MAP>".
+            "<center><img src='$imageUrl' usemap='#goPathImage'></center><p>\n";
     }
 
+}
+
+sub _canvasDimensions {
+    my ($self, $width, $height, $border) = @_;
+    my $mapWidth = $width + 2 * $border;
+    my $mapHeight = $height + 2 * $border;
+    my $hasGeneNames = $self->{GENE_NAME_HASH_REF_FOR_GOID};
+
+    # Ontology-only and enrichment views have a key below the graph.
+    return ($mapWidth, $mapHeight, undef)
+        unless $self->{PVALUE_HASH_REF_FOR_GOID} || !$hasGeneNames;
+
+    my $keyY = $mapHeight;
+    $mapWidth = $self->{MIN_MAP_WIDTH} if $mapWidth < $self->{MIN_MAP_WIDTH};
+
+    # For a text note, estimate wrapping with six-pixel characters and
+    # 15-pixel lines. The other key has a fixed height.
+    my $keyHeight = $hasGeneNames
+        ? 50
+        : 65 + int(length($self->{MAP_NOTE}) * 6 / ($mapWidth - 100) * 15);
+    return ($mapWidth, $mapHeight + $keyHeight, $keyY);
+}
+
+# Parse the geometry emitted by Graphviz for the nodes and edges we generate.
+sub _parseGraphvizLayout {
+    my ($graphText) = @_;
+
+    # Graphviz can emit CRLF line endings on Windows.
+    $graphText =~ s/\015?\012/\n/g;
+
+    return unless $graphText =~ /^\s*graph\s*\[\s*bb="0,0,(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)"/m;
+    my ($width, $height) = ($1, $2);
+
+    my (@nodes, @edges);
+
+    $graphText =~ s/\\\n//g;
+    my $quoted = qr/"(?:\\.|[^"\\])*"/;
+    while ($graphText =~ /^[ \t]*node\d+\s*(->\s*node\d+\s*)?\[((?:$quoted|[^"\]])*)\]\s*;/gim) {
+        my ($edge, $attributes) = ($1, $2);
+        my %attributes;
+        while ($attributes =~ /(\w+)\s*=\s*($quoted|[^,\s]+)/g) {
+            my ($name, $value) = ($1, $2);
+            $value =~ s/^"(.*)"$/$1/s;
+            $attributes{$name} = $value;
+        }
+        if ($edge) {
+            push @edges, $attributes{pos} if defined $attributes{pos};
+        } elsif (defined $attributes{label}) {
+            push @nodes, \%attributes;
+        }
+    }
+
+    return {
+        width  => $width,
+        height => $height,
+        nodes  => \@nodes,
+        edges  => \@edges,
+    };
 }
 
 ######################################################################
@@ -1308,12 +1266,6 @@ sub _drawNode {
 
     }
 	
-    if (!$self->{MOVE_Y}) { 
-
-	$self->{MOVE_Y} = 0;
-
-    }
-
     # now get the coordinates of the center of box for the node, and
     # use that to work out the coordinate of the bounding box for the
     # node.
@@ -1579,8 +1531,6 @@ sub _drawEdge {
 	$x *= $self->{WIDTH_DISPLAY_RATIO};
 
 	$x += $border;
-
-	if (!defined $self->{MOVE_Y}) { $self->{MOVE_Y} = 0; }
 
 	# modify the y coordinate based on the scaling factor, the border
 	# the 'MOVE_Y' (whatever that is) and an arbitrary 5

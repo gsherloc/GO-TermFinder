@@ -119,7 +119,11 @@ my %view_args = (
     local *GraphViz::as_text = sub { return "digraph test {}\n" };
     my $view = GO::View->new(%view_args, -goid => 'GO:0008150', -imageName => 'png-fallback');
     is($view->createImage, $view->imageFile, 'Fallback honors the requested path');
-    ok(-s $view->imageFile, 'Fallback wrote the requested image');
+    like($view->imageFile, qr/\.png\z/, 'The fallback uses the selected PNG filename');
+    open my $image, '<:raw', $view->imageFile or die "Cannot read PNG: $!";
+    my $header = '';
+    read($image, $header, 8);
+    is($header, "\x89PNG\r\n\x1a\n", 'The fallback writes a PNG signature');
 }
 
 subtest 'Constructor validation and automatic image naming' => sub {
@@ -325,11 +329,13 @@ DOT
     my $image = GD::Image->new($layout->imageFile);
     ok($image, 'The recorded layout produces a decodable image');
     my $map = $layout->imageMap // '';
-    my ($left, $top, $right, $bottom) =
-        $map =~ m{COORDS='(\d+),(\d+),(\d+),(\d+)' HREF='https://example[.]invalid/GO:0008150'};
-    ok(defined $bottom && $right - $left >= 100 && $bottom > $top,
-        'Unquoted geometry and decimal positions produce a usable root link rectangle');
-    like($map, qr{https://example[.]invalid/GO:9000001'}, 'A continued node label retains its GO link');
+    is_deeply($image ? [$image->getBounds] : undef, [350, 259],
+        'The recorded layout has the expected canvas size');
+    for my $term (['GO:0008150', '38,37,143,63'], ['GO:9000001', '23,105,158,131']) {
+        my ($goid, $expected) = @{$term};
+        my ($rectangle) = $map =~ m{COORDS='([0-9,]+)' HREF='https://example[.]invalid/\Q$goid\E'};
+        is($rectangle, $expected, "The recorded layout preserves the link rectangle for $goid");
+    }
     unlike($map, qr{https://example[.]invalid/GO:9000002},
         'A labeled node without a position creates no link rectangle');
     unlike($map, qr{https://example[.]invalid/GO:1234567},
@@ -540,6 +546,52 @@ DOT
         is($root_links[-1], $expected_y, "$name positions the root box below the legend");
 
     }
+};
+
+subtest 'Successive renders use their own layout and image map' => sub {
+    my $view = GO::View->new(%view_args, -goid => 'GO:0008150',
+        -annotationProvider => bless({}, 'UnusedAnnotationProvider'), -aspect => 'P',
+        -termFinder => [{
+            NODE => $ontology->nodeFromId('GO:0008150'),
+            CORRECTED_PVALUE => 0.005, ANNOTATED_GENES => {},
+        }],
+        -imageName => 'successive-renders');
+
+    my $height = 1000;
+    no warnings qw(redefine once);
+    local *GraphViz::as_text = sub {
+        return "digraph test {}\n" unless defined $height;
+        return <<"DOT";
+digraph test {
+    graph [bb="0,0,500,$height"];
+    node1 [label="biological_process\\nGO:0008150", pos="200,100", width=2, height=0.5];
+}
+DOT
+    };
+
+    for my $case ([1000, 752], [200, 97]) {
+        my ($layout_height, $expected_y) = @{$case};
+        $height = $layout_height;
+        $view->showGraph;
+        my @root_links = ($view->imageMap // '') =~
+            m{coords='\d+,(\d+),\d+,\d+' href='https://example[.]invalid/GO:0008150'}ig;
+        is($root_links[-1], $expected_y, "Layout height $height determines the root link position");
+    }
+
+    my $image = GD::Image->new($view->imageFile);
+    my $format = $view->imageFile =~ /\.gif\z/ ? 'gif' : 'png';
+    my $encoded = $image->$format;
+    local *GraphViz::as_gif = sub { return $encoded };
+    local *GraphViz::as_png = sub { return $encoded };
+    undef $height;
+    is($view->showGraph, $view->imageFile, 'Fallback render returns the image path');
+    ok(!defined $view->imageMap, 'Fallback render clears the map from the previous image');
+
+    $height = 200;
+    $view->showGraph;
+    ok(defined $view->imageMap, 'A subsequent mapped render publishes a fresh map');
+    is($view->createImage, $view->imageFile, 'Image-only render returns the image path');
+    ok(!defined $view->imageMap, 'Image-only render clears the previous map');
 };
 
 subtest 'Branching ontology depth and shared descendants' => sub {
