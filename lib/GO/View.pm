@@ -638,9 +638,6 @@ sub _createGraph {
 	$self->_setTopGoid;
 
 	if (!$self->{TOP_GOID}) { return; }
-	    
-	$self->{NODE_NUM} = $self->_descendantCount($self->{TOP_GOID},
-						    $self->{GENERATION});
 
     }
     
@@ -738,15 +735,9 @@ sub _createGraph {
 
     } 
 
-    # draw part of the tree, and it can go up and down the tree.
+    # Ancestor views show the connecting paths to the selected term.
+    if ($self->{TREE_TYPE} =~ /up/i) {
 
-    # draw up tree and only show ancestors in the paths from the given
-    # goid to the ancestor goid $self->{TOP_GOID} since there are too
-    # many nodes...
-
-    if ($self->{TREE_TYPE} =~ /up/i && 
-	$self->{NODE_NUM} > $self->{MAX_NODE}) {
-	
 	my $childNode = $self->_ontologyProvider->nodeFromId($self->_goid);
 
 	my $topAncestorNode = $self->_ontologyProvider->nodeFromId($goid);
@@ -1913,43 +1904,6 @@ sub _addEdge {
 }
 
 ########################################################################
-sub _descendantCount {
-########################################################################
-#
-# =head2 _descendantCount
-#
-# Title   : _descendantCount
-# Usage   : my $nodeCount = 
-#                $self->_descendantCount($goid, $generationDown);
-#           automatically called by _createGraph().
-# Function: Gets total descendant node number down to a given generation. 
-# Returns : The total descendant node number down to a given generation.
-#           
-# =cut
-#
-#########################################################################
-
-    my ($self, $goid, $generationDown) = @_;
-
-    my $node = $self->_ontologyProvider->nodeFromId($goid);
-
-    my %descendantCount4generation;
-
-    $self->_descendantCount4generation($node, \%descendantCount4generation); 
-
-    my $nodeNum = 0;
-    
-    foreach my $generation (1..$generationDown) {
-
-	$nodeNum += $descendantCount4generation{$generation} // 0;
-	
-    }
-
-    return $nodeNum;
-    
-}
-
-########################################################################
 sub _setGeneration {
 #######################################################################
 #
@@ -1980,7 +1934,6 @@ sub _setGeneration {
         last if $nodeNum > $self->{MAX_NODE};
 
         $self->{GENERATION} = $generation;
-        $self->{NODE_NUM} = $nodeNum;
         last if $nodeNum == $self->{MAX_NODE};
     }
 
@@ -2008,7 +1961,7 @@ sub _descendantCount4generation {
 # Usage   : $self->_descendantCount4generation($node, 
 #                                              $nodeCountHashRef,
 #                                              $generation);
-#           automatically called by _descendantCount() and _setGeneration().
+#           automatically called by _setGeneration().
 # Function: Gets the descebdant count for each generation.
 # Returns : void
 #           
@@ -2057,12 +2010,9 @@ sub _setTopGoid {
 
     my $node = $self->_ontologyProvider->nodeFromId($self->_goid);
 
-    my $maxGenerationUp = $node->lengthOfLongestPathToRoot - 1;
-
     my @pathsToRoot = $node->pathsToRoot;
 
     my %count4goid;
-    my %generation4goid;
 
     my $pathNum = scalar(@pathsToRoot);
 
@@ -2070,27 +2020,15 @@ sub _setTopGoid {
 
 	my @nodeInPath = reverse(@{$path});
 
-	my $generation = 0;
-
 	foreach my $node (@nodeInPath) {
 
 	    $count4goid{$node->goid}++;
-
-	    $generation++;
-
-	    if (!$generation4goid{$node->goid} || 
-		$generation4goid{$node->goid} < $generation) {
-
-		$generation4goid{$node->goid} = $generation;
-
-	    }
 
 	    if ( $pathNum == $count4goid{$node->goid} ) {
 		### the same goid appears on all the paths.
 		
 		$self->{TOP_GOID} = $node->goid;
 		
-		$self->{GENERATION} = $generation4goid{$node->goid};
 
 		last;
 

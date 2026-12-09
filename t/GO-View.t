@@ -613,7 +613,18 @@ subtest 'Branching ontology depth and shared descendants' => sub {
     close $fixture or die "Cannot close $path: $!";
     my $branching = GO::OntologyProvider::OboParser->new(ontologyFile => $path, aspect => 'P');
 
-    for my $limit (2, 3, 4, 20) {
+    my $graph_sets = sub {
+        my ($view) = @_;
+        my $dot = $view->graph->as_text;
+        my %goid_for = $dot =~ /^\s*(node\d+)\s*\[[^\]]*?\blabel="[^"]*?GO:(\d+)"/gm;
+        my @edges;
+        while ($dot =~ /\b(node\d+)\s*->\s*(node\d+)\b/g) {
+            push @edges, "$goid_for{$1}:$goid_for{$2}";
+        }
+        return ([sort values %goid_for], [sort @edges]);
+    };
+
+    for my $limit (1, 2, 3, 4, 5, 20) {
         my $config = File::Spec->catfile($directory, "branching-$limit.conf");
         open my $settings, '>', $config or die "Cannot write $config: $!";
         print {$settings} "maxNode = $limit\n";
@@ -621,42 +632,36 @@ subtest 'Branching ontology depth and shared descendants' => sub {
 
         my $view = GO::View->new(%view_args, -ontologyProvider => $branching,
             -configFile => $config, -goid => 'GO:0008150');
-        my $dot = $view->graph->as_text;
-        my %node_for;
-        while ($dot =~ /^\s*(node\d+)\s*\[[^\]]*?\b label="[^"]*?GO:(\d+)"/gmx) {
-            push @{$node_for{$2}}, $1;
-        }
-        my @expected = qw(0008150 9100001 9100002);
-        push @expected, '9100003' if $limit >= 3;
-        push @expected, qw(9100004 9100005) if $limit == 20;
-        is_deeply([sort keys %node_for], \@expected, "Limit $limit keeps complete generations");
-
+        my ($nodes, $edges) = $graph_sets->($view);
+        my @expected_nodes = qw(0008150 9100001 9100002);
+        my @expected_edges = qw(0008150:9100001 0008150:9100002);
         if ($limit >= 3) {
-            my $shared = $node_for{'9100003'} // [];
-            is(scalar @{$shared}, 1, "Limit $limit draws the shared descendant once");
-            for my $id (qw(9100001 9100002)) {
-                my $parent = $node_for{$id}[0] // 'missing_parent';
-                my $child = $shared->[0] // 'missing_child';
-                like($dot, qr/\b\Q$parent\E\s*->\s*\Q$child\E\b/,
-                    "Limit $limit keeps the edge from GO:$id to the shared descendant");
-            }
+            push @expected_nodes, '9100003';
+            push @expected_edges, qw(9100001:9100003 9100002:9100003);
         }
+        if ($limit >= 5) {
+            push @expected_nodes, qw(9100004 9100005);
+            push @expected_edges, qw(9100003:9100004 9100003:9100005);
+        }
+        is_deeply($nodes, \@expected_nodes, "Descendant nodes at limit $limit");
+        is_deeply($edges, \@expected_edges, "Descendant edges at limit $limit");
     }
 
-    my $ancestors = GO::View->new(%view_args, -ontologyProvider => $branching,
-        -configFile => File::Spec->catfile($directory, 'branching-2.conf'),
-        -goid => 'GO:9100003', -treeType => 'up');
-    my $dot = $ancestors->graph->as_text;
-    my %goid_for = $dot =~ /^\s*(node\d+)\s*\[[^\]]*?\blabel="[^"]*?GO:(\d+)"/gm;
-    is_deeply([sort values %goid_for], [qw(0008150 9100001 9100002 9100003)],
-        'A constrained ancestor view displays both paths and omits descendants');
-    my @edges;
-    while ($dot =~ /\b(node\d+)\s*->\s*(node\d+)\b/g) {
-        push @edges, "$goid_for{$1}:$goid_for{$2}";
+    for my $limit (2, 20) {
+        for my $case (
+            ['9100001', [qw(0008150 9100001)], [qw(0008150:9100001)]],
+            ['9100003', [qw(0008150 9100001 9100002 9100003)],
+                [qw(0008150:9100001 0008150:9100002 9100001:9100003 9100002:9100003)]],
+        ) {
+            my ($selected, $expected_nodes, $expected_edges) = @{$case};
+            my $view = GO::View->new(%view_args, -ontologyProvider => $branching,
+                -configFile => File::Spec->catfile($directory, "branching-$limit.conf"),
+                -goid => "GO:$selected", -treeType => 'up');
+            my ($nodes, $edges) = $graph_sets->($view);
+            is_deeply($nodes, $expected_nodes, "Ancestor nodes for GO:$selected at limit $limit");
+            is_deeply($edges, $expected_edges, "Ancestor edges for GO:$selected at limit $limit");
+        }
     }
-    is_deeply([sort @edges],
-        [qw(0008150:9100001 0008150:9100002 9100001:9100003 9100002:9100003)],
-        'Both parent paths reach the shared term');
 };
 
 done_testing();
