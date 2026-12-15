@@ -42,7 +42,13 @@ jobs:
           archive="GO-TermFinder-$version.tar.gz"
           tar -xzf "$archive" -C "$scratch/unpacked"
           cd "$scratch/unpacked/GO-TermFinder-$version"
-          perl -MCPAN::Meta -e 'CPAN::Meta->load_file("META.json")'
+          perl -MCPAN::Meta -MModule::Metadata -MTest::More -e '
+            my $expected = Module::Metadata->provides(dir => "lib", version => 2);
+            for my $file (qw(META.json META.yml)) {
+              is_deeply(CPAN::Meta->load_file($file)->provides, $expected, "$file package metadata");
+            }
+            done_testing();
+          '
           perl Makefile.PL
           make
           make test
